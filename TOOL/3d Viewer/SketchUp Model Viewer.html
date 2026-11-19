@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SketchUp Model Viewer</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    [hidden] { display: none !important; }
+
+    :root {
+      --panel: #fbfcfb;
+      --ink: #17211e;
+      --muted: #566660;
+      --line: #d3dbd7;
+      --accent: #0e6b5b;
+      --accent-ink: #ffffff;
+      --view: #e4e9e6;
+      --edge: #222c29;
+      --warn: #7a4e00;
+      --warnbg: #fff3d6;
+      --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --panel: #161e1c;
+        --ink: #e4ebe8;
+        --muted: #93a39d;
+        --line: #2c3834;
+        --accent: #4cc4a6;
+        --accent-ink: #06211a;
+        --view: #0c1110;
+        --edge: #0a0f0d;
+        --warn: #f0c36a;
+        --warnbg: #3a2d10;
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme="dark"] {
+      --panel: #161e1c;
+      --ink: #e4ebe8;
+      --muted: #93a39d;
+      --line: #2c3834;
+      --accent: #4cc4a6;
+      --accent-ink: #06211a;
+      --view: #0c1110;
+      --edge: #0a0f0d;
+      --warn: #f0c36a;
+      --warnbg: #3a2d10;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+    body {
+      background: var(--view);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.4;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    .stage { position: relative; height: 100%; background: var(--view); overflow: hidden; }
+    .stage canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none;
+      -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+    }
+
+    .btn {
+      font: inherit; color: var(--ink); background: var(--panel);
+      border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px;
+      cursor: pointer; text-align: center; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+    .btn.primary:hover { opacity: 0.92; color: var(--accent-ink); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn:disabled:hover { border-color: var(--line); color: var(--ink); }
+    .btn:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .topbar {
+      position: absolute; top: 12px; z-index: 2; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+      left: max(12px, env(safe-area-inset-left, 0px));
+      right: max(12px, env(safe-area-inset-right, 0px));
+    }
+    .topbar .spacer { flex: 1; }
+    .viewbar {
+      position: absolute; bottom: 12px; z-index: 2; left: 0; right: 0;
+      padding-left: max(12px, env(safe-area-inset-left, 0px));
+      padding-right: max(12px, env(safe-area-inset-right, 0px));
+      display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;
+    }
+    .viewbar[hidden] { display: none !important; }
+    .viewbar .btn { padding: 7px 12px; min-width: 52px; }
+
+    /* layers */
+    .layers {
+      position: absolute; z-index: 3; top: 56px;
+      right: max(12px, env(safe-area-inset-right, 0px));
+      width: min(320px, calc(100% - 24px));
+      max-height: calc(100% - 120px);
+      display: flex; flex-direction: column;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    }
+    .layers[hidden] { display: none !important; }
+    .layers-head { display: flex; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .layers-head strong { font-size: 13px; margin-right: auto; padding-left: 4px; }
+    .layers-head .btn { padding: 4px 10px; font-size: 12.5px; }
+    .layers-tabs { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
+    .layers-tabs .btn { flex: 1; padding: 5px 8px; font-size: 12.5px; }
+    .node small { color: var(--muted); margin-left: auto; flex: none; }
+    .layers-body { overflow-y: auto; padding: 6px 8px 10px; min-height: 0; }
+    .layers ul { list-style: none; margin: 0; padding: 0; }
+    .layers li > ul { padding-left: 18px; }
+    .node { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .node .twist {
+      flex: none; width: 22px; height: 26px; border: 0; background: none; color: var(--muted);
+      cursor: pointer; font-size: 11px; padding: 0;
+    }
+    .node .twist.empty { visibility: hidden; cursor: default; }
+    .node label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+    .node input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+    .node span { overflow-wrap: anywhere; }
+    .layers .none { color: var(--muted); padding: 8px 4px; margin: 0; }
+
+    .empty {
+      position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 14px; padding: 24px; text-align: center;
+    }
+    .empty[hidden] { display: none !important; }
+    .empty h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+    .empty p { margin: 0; color: var(--muted); max-width: 46ch; font-size: 14px; line-height: 1.5; }
+
+    .status {
+      position: absolute; top: 56px; left: 12px; right: 12px; margin-inline: auto; width: fit-content;
+      max-width: calc(100% - 24px); z-index: 4;
+      background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+      border-radius: 6px; padding: 8px 12px;
+    }
+    .status[hidden] { display: none !important; }
+    .status.warn { background: var(--warnbg); color: var(--warn); border-color: var(--warn); }
+    .nogl { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--muted); }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* phones */
+    @media (max-width: 640px) {
+      .topbar .btn { padding: 8px 12px; }
+      .viewbar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+      .viewbar .btn { min-width: 0; padding: 10px 0; font-size: 13px; }
+      .layers {
+        top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 58%;
+        border-radius: 14px 14px 0 0; border-bottom: 0;
+        padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+      }
+      .empty h1 { font-size: 18px; }
+    }
+    @media (pointer: coarse) {
+      .btn { min-height: 40px; }
+      .node .twist { width: 40px; height: 44px; font-size: 14px; }
+      .node label { padding: 10px 0; gap: 12px; }
+      .node input { width: 22px; height: 22px; }
+    }
+  </style>
+</head>
+<body>
+
+<main class="stage" id="stage">
+  <div class="topbar">
+    <a class="btn" href="../../index.html" title="Back to Dashboard">← Dashboard</a>
+    <button class="btn primary" id="openBtn" type="button">Upload model</button>
+    <span class="spacer"></span>
+    <button class="btn" id="layersBtn" type="button" aria-pressed="false" aria-controls="layers" disabled>Layers</button>
+  </div>
+
+  <section class="layers" id="layers" aria-label="Layers" hidden>
+    <div class="layers-head">
+      <strong>Layers</strong>
+      <button class="btn" id="showAll" type="button">Show all</button>
+      <button class="btn" id="hideAll" type="button">Hide all</button>
+      <button class="btn" id="layersClose" type="button" aria-label="Close layers">✕</button>
+    </div>
+    <div class="layers-tabs" id="layersTabs" hidden>
+      <button class="btn" id="tabTag" type="button" aria-pressed="true">By tag</button>
+      <button class="btn" id="tabPart" type="button" aria-pressed="false">By part</button>
+    </div>
+    <div class="layers-body" id="layersBody"></div>
+  </section>
+
+  <div class="viewbar" id="viewbar" hidden>
+    <button class="btn" type="button" data-view="iso">Iso</button>
+    <button class="btn" type="button" data-view="top">Top</button>
+    <button class="btn" type="button" data-view="front">Front</button>
+    <button class="btn" type="button" data-view="right">Side</button>
+    <button class="btn" type="button" data-view="back">Back</button>
+    <button class="btn" type="button" data-view="fit">Fit</button>
+  </div>
+
+  <div class="empty" id="empty">
+    <h1>SketchUp Model Viewer</h1>
+    <p>Upload a 3D model (.glb, .gltf, .obj or .dae) exported from SketchUp or AutoCAD.</p>
+    <button class="btn primary" id="openBtn2" type="button" style="padding: 10px 22px; font-size: 15px;">Upload model</button>
+  </div>
+
+  <div class="status" id="status" role="status" aria-live="polite" hidden></div>
+  <div class="nogl" id="nogl" hidden>This browser could not start 3D graphics (WebGL). Try another browser or device.</div>
+  <input class="sr" id="file" type="file" tabindex="-1" accept=".glb,.gltf,.obj,.dae" aria-label="Choose model file">
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/ColladaLoader.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage');
+
+  if (!window.THREE || !THREE.OrbitControls) {
+    $('nogl').textContent = 'The 3D library could not load. Check your connection and reload the page.';
+    $('nogl').hidden = false;
+    $('empty').hidden = true;
+    $('empty').style.display = 'none';
+    return;
+  }
+
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (e) {
+    $('nogl').hidden = false;
+    $('empty').hidden = true;
+    $('empty').style.display = 'none';
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(40, 1, 0.1, 1000);
+  scene.add(camera);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a948f, 0.75));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.8);
+  sun.position.set(0.6, 1, 0.8);
+  camera.add(sun); // light travels with the camera so faces stay readable from any angle
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = false;
+  controls.screenSpacePanning = true;
+
+  var holder = new THREE.Group();
+  scene.add(holder);
+  var model = null;
+  var box = new THREE.Box3();
+  var edgeMat = new THREE.LineBasicMaterial({ color: 0x222c29 });
+  var edgeLimit = window.matchMedia('(pointer: coarse)').matches ? 120000 : 300000;
+
+  /* ---------- rendering ---------- */
+  var queued = false;
+  function requestRender() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; renderer.render(scene, camera); });
+  }
+  controls.addEventListener('change', requestRender);
+
+  new ResizeObserver(function () {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    requestRender();
+  }).observe(stage);
+
+  /* ---------- theme ---------- */
+  function token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function applyTheme() {
+    renderer.setClearColor(new THREE.Color(token('--view') || '#e4e9e6'));
+    edgeMat.color.set(token('--edge') || '#222c29');
+    requestRender();
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ---------- helpers ---------- */
+  var statusTimer = 0;
+  function setStatus(msg, kind, ms) {
+    var el = $('status');
+    clearTimeout(statusTimer);
+    if (!msg) {
+      el.hidden = true;
+      el.style.display = 'none';
+      return;
+    }
+    el.textContent = msg;
+    el.className = 'status' + (kind === 'warn' ? ' warn' : '');
+    el.hidden = false;
+    el.style.display = 'block';
+    if (ms) statusTimer = setTimeout(function () { el.hidden = true; el.style.display = 'none'; }, ms);
+  }
+  function eachMat(mesh, fn) { (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(fn); }
+
+  /* ---------- model ---------- */
+  function clearModel() {
+    if (!model) return;
+    holder.remove(model);
+    model.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.isMesh) eachMat(o, function (m) { m.dispose(); });
+    });
+    model = null;
+    var emptyEl = $('empty');
+    if (emptyEl) {
+      emptyEl.hidden = false;
+      emptyEl.style.display = 'flex';
+    }
+    $('viewbar').hidden = true;
+    $('viewbar').style.display = 'none';
+    $('layersBtn').disabled = true;
+  }
+
+  function prepare(root) {
+    var tris = 0, meshes = [];
+    root.traverse(function (o) {
+      if (!o.isMesh) return;
+      var g = o.geometry;
+      if (!g.attributes.normal) g.computeVertexNormals();
+      tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      eachMat(o, function (m) {
+        m.side = THREE.DoubleSide;
+        m.polygonOffset = true;
+        m.polygonOffsetFactor = 1;
+        m.polygonOffsetUnits = 1;
+      });
+      meshes.push(o);
+    });
+    // black outlines like SketchUp, skipped on very heavy models to keep them smooth
+    if (tris < edgeLimit) {
+      meshes.forEach(function (m) {
+        var e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), edgeMat);
+        e.userData.edge = true;
+        m.add(e);
+      });
+    }
+  }
+
+  function recenter() {
+    holder.position.set(0, 0, 0);
+    holder.updateMatrixWorld(true);
+    box.setFromObject(holder);
+    holder.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+    holder.updateMatrixWorld(true);
+    box.setFromObject(holder);
+  }
+
+  function setModel(obj) {
+    clearModel();
+    model = obj;
+    holder.add(model);
+    prepare(model);
+    recenter();
+    var s = box.getSize(new THREE.Vector3());
+    if (box.isEmpty() || !isFinite(s.x + s.y + s.z) || (s.x + s.y + s.z) === 0) {
+      clearModel();
+      throw new Error('This file has no 3D geometry to show.');
+    }
+    var emptyEl = $('empty');
+    if (emptyEl) {
+      emptyEl.hidden = true;
+      emptyEl.style.display = 'none';
+    }
+    $('viewbar').hidden = false;
+    $('viewbar').style.display = 'flex';
+    $('layersBtn').disabled = false;
+    buildLayers();
+    fit(VIEWS.iso);
+  }
+
+  /* ---------- camera ---------- */
+  function fit(dir) {
+    if (!model) return;
+    var size = box.getSize(new THREE.Vector3());
+    var c = box.getCenter(new THREE.Vector3());
+    var r = Math.max(size.length() / 2, 0.01);
+    var vfov = THREE.MathUtils.degToRad(camera.fov);
+    var dist = r / Math.sin(vfov / 2) * 1.1 * Math.max(1, 1 / camera.aspect);
+    camera.near = dist / 200;
+    camera.far = dist * 30;
+    camera.updateProjectionMatrix();
+    controls.minDistance = r * 0.03;
+    controls.maxDistance = dist * 10;
+    controls.target.copy(c);
+    camera.position.copy(c).addScaledVector(dir.clone().normalize(), dist);
+    controls.update();
+    requestRender();
+  }
+  var VIEWS = {
+    iso: new THREE.Vector3(1, 0.8, 1),
+    top: new THREE.Vector3(0, 1, 0.001),
+    front: new THREE.Vector3(0, 0.15, 1),
+    right: new THREE.Vector3(1, 0.15, 0),
+    back: new THREE.Vector3(0, 0.15, -1)
+  };
+  document.querySelectorAll('[data-view]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-view');
+      if (v === 'fit') {
+        var d = camera.position.clone().sub(controls.target);
+        fit(d.lengthSq() > 0 ? d : VIEWS.iso);
+      } else {
+        fit(VIEWS[v]);
+      }
+    });
+  });
+
+  /* ---------- layers ---------- */
+  function kids(o) {
+    return o.children.filter(function (c) {
+      return !c.userData.edge && !c.isLight && !c.isCamera && (c.isMesh || c.children.length > 0 || c.type === 'Object3D' || c.isGroup);
+    });
+  }
+  function label(o, i) {
+    var n = (o.name || '').trim();
+    return n || (o.isMesh ? 'Part ' : 'Group ') + (i + 1);
+  }
+  function syncChecks() {
+    $('layersBody').querySelectorAll('input[type="checkbox"]').forEach(function (cb) { cb.checked = cb._get(); });
+  }
+  function renderNodes(list, ul) {
+    list.forEach(function (o, i) {
+      var li = document.createElement('li');
+      var row = document.createElement('div');
+      row.className = 'node';
+      var sub = kids(o);
+
+      var tw = document.createElement('button');
+      tw.type = 'button';
+      tw.className = 'twist' + (sub.length ? '' : ' empty');
+      tw.textContent = '▸';
+      tw.setAttribute('aria-label', 'Show parts inside');
+      if (!sub.length) tw.tabIndex = -1;
+
+      var lab = document.createElement('label');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = o.visible;
+      cb._get = function () { return o.visible; };
+      cb.addEventListener('change', function () { o.visible = cb.checked; requestRender(); });
+      var txt = document.createElement('span');
+      txt.textContent = label(o, i);
+      lab.appendChild(cb);
+      lab.appendChild(txt);
+
+      row.appendChild(tw);
+      row.appendChild(lab);
+      li.appendChild(row);
+
+      if (sub.length) {
+        var child = null;
+        tw.addEventListener('click', function () {
+          if (!child) { child = document.createElement('ul'); renderNodes(sub, child); li.appendChild(child); }
+          var open = !child.hidden && child.style.display !== 'none';
+          child.hidden = open;
+          child.style.display = open ? 'none' : 'block';
+          tw.textContent = open ? '▸' : '▾';
+        });
+      }
+      ul.appendChild(li);
+    });
+  }
+  var topNodes = [], tagMap = {}, tagNodes = [], mode = 'part';
+
+  function tagOf(o) {
+    var u = o.userData || {};
+    for (var key in u) {
+      if (/tag|layer/i.test(key) && typeof u[key] === 'string' && u[key].trim()) return u[key].trim();
+    }
+    return null;
+  }
+  function note(body, text) {
+    var p = document.createElement('p');
+    p.className = 'none';
+    p.textContent = text;
+    body.appendChild(p);
+  }
+  function renderTags(body) {
+    var names = Object.keys(tagMap).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+    var ul = document.createElement('ul');
+    names.forEach(function (name) {
+      var nodes = tagMap[name];
+      var li = document.createElement('li');
+      var row = document.createElement('div');
+      row.className = 'node';
+      var tw = document.createElement('span');
+      tw.className = 'twist empty';
+      var lab = document.createElement('label');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb._get = function () { return nodes.every(function (n) { return n.visible; }); };
+      cb.checked = cb._get();
+      cb.addEventListener('change', function () {
+        nodes.forEach(function (n) { n.visible = cb.checked; });
+        requestRender();
+      });
+      var txt = document.createElement('span');
+      txt.textContent = name;
+      var cnt = document.createElement('small');
+      cnt.textContent = nodes.length;
+      lab.appendChild(cb);
+      lab.appendChild(txt);
+      lab.appendChild(cnt);
+      row.appendChild(tw);
+      row.appendChild(lab);
+      li.appendChild(row);
+      ul.appendChild(li);
+    });
+    body.appendChild(ul);
+  }
+  function renderParts(body) {
+    if (!tagNodes.length) note(body, 'No tag information was found in this file, so the parts are listed by name.');
+    if (!topNodes.length) {
+      note(body, 'No separate parts were found in this file.');
+      return;
+    }
+    var ul = document.createElement('ul');
+    renderNodes(topNodes, ul);
+    body.appendChild(ul);
+  }
+  function setMode(m) {
+    mode = m;
+    $('tabTag').setAttribute('aria-pressed', String(m === 'tag'));
+    $('tabPart').setAttribute('aria-pressed', String(m === 'part'));
+    var body = $('layersBody');
+    body.textContent = '';
+    if (m === 'tag') renderTags(body); else renderParts(body);
+  }
+  function buildLayers() {
+    tagMap = {};
+    tagNodes = [];
+    model.traverse(function (o) {
+      if (o.userData.edge) return;
+      var t = tagOf(o);
+      if (t) { (tagMap[t] = tagMap[t] || []).push(o); tagNodes.push(o); }
+    });
+    var r = model;
+    var k = kids(r);
+    while (k.length === 1 && !k[0].isMesh) { r = k[0]; k = kids(r); }
+    topNodes = k;
+    $('layersTabs').hidden = !tagNodes.length;
+    $('layersTabs').style.display = !tagNodes.length ? 'none' : 'flex';
+    setMode(tagNodes.length ? 'tag' : 'part');
+  }
+  $('tabTag').addEventListener('click', function () { setMode('tag'); });
+  $('tabPart').addEventListener('click', function () { setMode('part'); });
+  $('showAll').addEventListener('click', function () {
+    if (!model) return;
+    model.traverse(function (o) { if (!o.userData.edge) o.visible = true; });
+    syncChecks();
+    requestRender();
+  });
+  $('hideAll').addEventListener('click', function () {
+    (mode === 'tag' ? tagNodes : topNodes).forEach(function (o) { o.visible = false; });
+    syncChecks();
+    requestRender();
+  });
+  $('layersBtn').addEventListener('click', function () {
+    var panel = $('layers');
+    var isHidden = panel.hidden || panel.style.display === 'none';
+    panel.hidden = !isHidden;
+    panel.style.display = isHidden ? 'flex' : 'none';
+    $('layersBtn').setAttribute('aria-pressed', String(isHidden));
+  });
+  $('layersClose').addEventListener('click', function () {
+    $('layers').hidden = true;
+    $('layers').style.display = 'none';
+    $('layersBtn').setAttribute('aria-pressed', 'false');
+    $('layersBtn').focus();
+  });
+
+  /* ---------- opening files ---------- */
+  function parseGLTF(buf) {
+    return new Promise(function (res, rej) {
+      new THREE.GLTFLoader().parse(buf, '', function (g) { res(g.scene); }, rej);
+    });
+  }
+  async function openFile(file) {
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (ext === 'skp') {
+      setStatus('A .skp file cannot be opened in a browser. In SketchUp use File > Export > 3D Model and save as .glb, then open that file.', 'warn', 10000);
+      return;
+    }
+    if (['glb', 'gltf', 'obj', 'dae'].indexOf(ext) < 0) {
+      setStatus('That file type is not supported. Use .glb, .gltf, .obj or .dae.', 'warn', 6000);
+      return;
+    }
+    setStatus('Loading ' + file.name + '…');
+    try {
+      var obj;
+      if (ext === 'glb' || ext === 'gltf') {
+        obj = await parseGLTF(await file.arrayBuffer());
+      } else if (ext === 'obj') {
+        obj = new THREE.OBJLoader().parse(await file.text());
+      } else {
+        obj = new THREE.ColladaLoader().parse(await file.text(), '').scene;
+      }
+      setModel(obj);
+      setStatus('');
+    } catch (err) {
+      var msg = (err && err.message) ? err.message : 'The file could not be read.';
+      if (ext === 'gltf') msg += ' If this .gltf uses separate .bin or image files, export a single .glb instead.';
+      setStatus(msg, 'warn', 9000);
+    }
+  }
+
+  function pick() { $('file').click(); }
+  $('openBtn').addEventListener('click', pick);
+  $('openBtn2').addEventListener('click', pick);
+  $('file').addEventListener('change', function () {
+    var f = $('file').files[0];
+    if (f) openFile(f);
+    $('file').value = '';
+  });
+
+  /* Drag & drop directly without any blocking overlay */
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    e.preventDefault();
+    var f = e.dataTransfer && e.dataTransfer.files[0];
+    if (f) openFile(f);
+  });
+
+  applyTheme();
+})();
+</script>
+
+</body>
+</html>
