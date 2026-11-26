@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panorama Viewer Maker</title>
+<style>
+/* Layout: large preview stage on the left, narrow settings column on the right; stacks on phones. */
+:root {
+  --bg: #f3f6fa;
+  --panel: #ffffff;
+  --fg: #14202e;
+  --muted: #566679;
+  --line: #d3dbe5;
+  --accent: #1f55c4;
+  --accent-fg: #ffffff;
+  --stage: #0b1118;
+  --ok: #17703f;
+  --warn: #8f5400;
+  --display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e141b; --panel: #17202b; --fg: #e8eef5; --muted: #93a3b5; --line: #2a3644;
+    --accent: #6c9bff; --accent-fg: #0b1118; --stage: #05080c; --ok: #5fcf8e; --warn: #f0b555;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e141b; --panel: #17202b; --fg: #e8eef5; --muted: #93a3b5; --line: #2a3644;
+  --accent: #6c9bff; --accent-fg: #0b1118; --stage: #05080c; --ok: #5fcf8e; --warn: #f0b555;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 1.9rem; line-height: 1.15; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.02rem; margin: 0 0 10px; }
+header p { margin: 0; color: var(--muted); max-width: 62ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.stagecol { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.stage {
+  position: relative; aspect-ratio: 16 / 10; min-height: 260px; width: 100%; max-width: 100%;
+  background: var(--stage); border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+}
+.stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
+.stage canvas:active { cursor: grabbing; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+.caption {
+  position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px);
+  background: rgba(0,0,0,.6); color: #fff; font-size: 12.5px; padding: 4px 9px; border-radius: 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+}
+.dropmsg {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(15,30,60,.72); color: #fff; font-family: var(--display); font-size: 1.2rem; text-align: center;
+  border: 3px dashed #fff; border-radius: 10px;
+}
+.stage.over .dropmsg { display: flex; }
+.nogl { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #fff; }
+.hint { margin: 0; color: var(--muted); font-size: 13.5px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+label.lbl, .lbl { font-weight: 500; font-size: 13.5px; }
+input[type="text"], select {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 10px; width: 100%; min-width: 0;
+}
+input[type="text"]:focus-visible, select:focus-visible, input[type="range"]:focus-visible, input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.check { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.btn {
+  font: inherit; font-weight: 600; cursor: pointer; text-align: center; display: inline-block;
+  border-radius: 8px; padding: 10px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn[disabled] { opacity: .55; cursor: default; filter: none; }
+.btn:focus-visible, .sr:focus-visible + .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.note { margin: 0; font-size: 13px; color: var(--muted); }
+.note.warn { color: var(--warn); }
+.note.ok { color: var(--ok); }
+.meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+output { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .stage { aspect-ratio: 4 / 3; } h1 { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+</head><body>
+<div class="wrap">
+  <header>
+    <h1>Panorama Viewer Maker</h1>
+    <p>360° photo upload karo, yahin preview dekho, aur ek akeli HTML file download karo. Wo file bina internet ke kisi bhi browser me khulegi.</p>
+  </header>
+
+  <div class="grid">
+    <section class="stagecol" aria-label="Preview">
+      <div class="stage" id="stage">
+        <canvas id="pano" tabindex="0" aria-label="360 degree panorama preview"></canvas>
+        <div class="caption" id="caption">Sample image</div>
+        <div class="dropmsg">Image yahan chhodo</div>
+        <div class="nogl" id="nogl" hidden>Is browser me WebGL band hai, isliye 360° preview nahi dikh sakta.</div>
+      </div>
+      <p class="hint">Drag karke ghumao. Scroll ya pinch se zoom karo. Arrow keys bhi chalte hain.</p>
+    </section>
+
+    <aside class="panel">
+      <div class="sec">
+        <h2>1. Panorama image</h2>
+        <input class="sr" type="file" id="file" accept="image/*">
+        <label class="btn primary" for="file">Choose image</label>
+        <div class="meta" id="imgmeta">Abhi sample image dikh rahi hai. Apni equirectangular (2:1) panorama upload karo, ya image ko preview par drag karke chhodo.</div>
+        <p class="note warn" id="ratiowarn" hidden></p>
+      </div>
+
+      <div class="sec">
+        <h2>2. Viewer settings</h2>
+        <div class="field">
+          <label class="lbl" for="title">Title (viewer me upar dikhega)</label>
+          <input type="text" id="title" value="Sample panorama" maxlength="80" autocomplete="off">
+        </div>
+        <label class="check"><input type="checkbox" id="auto"> <span>Auto-rotate</span></label>
+        <div class="field">
+          <div class="row"><label class="lbl" for="fov">Starting zoom (field of view)</label><output id="fovout" for="fov">75°</output></div>
+          <input type="range" id="fov" min="40" max="100" step="1" value="75">
+        </div>
+        <button class="btn" type="button" id="setstart">Use current direction as start</button>
+        <p class="note" id="startnote">Start direction: seedha aage.</p>
+        <div class="field">
+          <label class="lbl" for="size">Image size inside the file</label>
+          <select id="size">
+            <option value="4096" selected>4096 px wide (recommended)</option>
+            <option value="2048">2048 px wide (smallest file)</option>
+            <option value="orig">Original size (best quality, big file)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h2>3. Export</h2>
+        <button class="btn primary" type="button" id="export">Download viewer (.html)</button>
+        <p class="note" id="status" role="status" aria-live="polite">File me image andar hi embed hoti hai, alag se kuch bhejna nahi padta.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Viewer: used for the preview here AND copied into the exported file ---------- */
+  function createPano(canvas, img, opts) {
+    opts = opts || {};
+    var gl = canvas.getContext('webgl', { antialias: true, alpha: false }) || canvas.getContext('experimental-webgl');
+    if (!gl) return null;
+
+    var VS = 'attribute vec3 a;attribute vec2 t;uniform float yaw,pitch;uniform vec2 sc;varying vec2 v;' +
+      'void main(){vec3 p=a;float cy=cos(yaw),sy=sin(yaw);' +
+      'p=vec3(cy*p.x+sy*p.z,p.y,-sy*p.x+cy*p.z);' +
+      'float cp=cos(pitch),sp=-sin(pitch);' +
+      'p=vec3(p.x,cp*p.y-sp*p.z,sp*p.y+cp*p.z);' +
+      'gl_Position=vec4(p.x*sc.x,p.y*sc.y,0.0,-p.z);v=t;}';
+    var FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n' +
+      'uniform sampler2D s;varying vec2 v;void main(){gl_FragColor=texture2D(s,v);}';
+
+    function shader(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+    var prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+
+    // Sphere seen from the inside: 64 x 32 segments, interleaved position (3) + uv (2).
+    var N = 64, M = 32, verts = [], idx = [], i, j;
+    for (i = 0; i <= M; i++) {
+      var lat = Math.PI / 2 - i * Math.PI / M;
+      for (j = 0; j <= N; j++) {
+        var lon = -Math.PI + j * 2 * Math.PI / N;
+        verts.push(Math.cos(lat) * Math.sin(lon), Math.sin(lat), -Math.cos(lat) * Math.cos(lon), j / N, i / M);
+      }
+    }
+    for (i = 0; i < M; i++) {
+      for (j = 0; j < N; j++) {
+        var p = i * (N + 1) + j, q = p + N + 1;
+        idx.push(p, q, p + 1, q, q + 1, p + 1);
+      }
+    }
+    var vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    var ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    var aA = gl.getAttribLocation(prog, 'a'), aT = gl.getAttribLocation(prog, 't');
+    gl.enableVertexAttribArray(aA);
+    gl.vertexAttribPointer(aA, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(aT);
+    gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, 20, 12);
+    var uYaw = gl.getUniformLocation(prog, 'yaw'), uPitch = gl.getUniformLocation(prog, 'pitch'), uSc = gl.getUniformLocation(prog, 'sc');
+
+    var tex = null, dirty = true;
+    function upload(im) {
+      var cap = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192);
+      var iw = im.naturalWidth || im.width;
+      var pw = 256;
+      while (pw * 2 <= cap && pw < iw * 0.75) pw *= 2;
+      var c = document.createElement('canvas');
+      c.width = pw; c.height = pw / 2;
+      var x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(im, 0, 0, pw, pw / 2);
+      if (tex) gl.deleteTexture(tex);
+      tex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      var ext = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      c.width = c.height = 1;
+      dirty = true;
+    }
+    upload(img);
+
+    var DEG = Math.PI / 180, MINF = 30 * DEG, MAXF = 100 * DEG;
+    var yaw = (opts.yaw || 0), pitch = (opts.pitch || 0), fov = (opts.fov || 75) * DEG;
+    var auto = !!opts.autorotate, speed = 0.12;
+    var vYaw = 0, vPitch = 0, lastMove = 0, idleUntil = 0, lastT = 0;
+    var ptrs = {}, pinchD = 0, dragging = false;
+
+    function clampView() {
+      var m = Math.PI / 2 - 0.01;
+      pitch = Math.max(-m, Math.min(m, pitch));
+      fov = Math.max(MINF, Math.min(MAXF, fov));
+      if (yaw > Math.PI) yaw -= 2 * Math.PI;
+      if (yaw < -Math.PI) yaw += 2 * Math.PI;
+    }
+    function touch() { idleUntil = performance.now() + 3500; dirty = true; }
+    function dist() {
+      var k = Object.keys(ptrs);
+      var a = ptrs[k[0]], b = ptrs[k[1]];
+      return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+    }
+
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', function (e) {
+      if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
+      ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+      dragging = true; vYaw = vPitch = 0;
+      if (Object.keys(ptrs).length === 2) pinchD = dist();
+      touch();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      var p = ptrs[e.pointerId];
+      if (!p) return;
+      var dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (Object.keys(ptrs).length >= 2) {
+        var d = dist();
+        if (pinchD > 0 && d > 0) fov *= pinchD / d;
+        pinchD = d;
+      } else {
+        var k = fov / Math.max(1, Math.min(canvas.clientWidth, canvas.clientHeight));
+        yaw -= dx * k; pitch += dy * k;
+        vYaw = -dx * k * 60; vPitch = dy * k * 60;
+        lastMove = performance.now();
+      }
+      clampView(); touch();
+    });
+    function release(e) {
+      delete ptrs[e.pointerId];
+      pinchD = 0;
+      if (!Object.keys(ptrs).length) {
+        dragging = false;
+        if (performance.now() - lastMove > 80) vYaw = vPitch = 0;
+      }
+      touch();
+    }
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      fov *= Math.exp(e.deltaY * 0.0012);
+      clampView(); touch();
+    }, { passive: false });
+    canvas.addEventListener('keydown', function (e) {
+      var s = fov * 0.08, used = true;
+      if (e.key === 'ArrowLeft') yaw -= s;
+      else if (e.key === 'ArrowRight') yaw += s;
+      else if (e.key === 'ArrowUp') pitch += s;
+      else if (e.key === 'ArrowDown') pitch -= s;
+      else if (e.key === '+' || e.key === '=') fov *= 0.9;
+      else if (e.key === '-' || e.key === '_') fov *= 1.1;
+      else used = false;
+      if (used) { e.preventDefault(); clampView(); touch(); }
+    });
+
+    function frame(t) {
+      requestAnimationFrame(frame);
+      var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0;
+      lastT = t;
+      if (!dragging && (Math.abs(vYaw) > 1e-4 || Math.abs(vPitch) > 1e-4)) {
+        yaw += vYaw * dt; pitch += vPitch * dt;
+        var decay = Math.exp(-4 * dt);
+        vYaw *= decay; vPitch *= decay;
+        clampView(); dirty = true;
+      } else if (auto && !dragging && t > idleUntil) {
+        yaw += speed * dt; clampView(); dirty = true;
+      }
+      var d = Math.min(window.devicePixelRatio || 1, 2);
+      var W = Math.max(1, Math.round(canvas.clientWidth * d)), H = Math.max(1, Math.round(canvas.clientHeight * d));
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; }
+      if (!dirty) return;
+      dirty = false;
+      var f = 1 / Math.tan(fov / 2), asp = W / H;
+      gl.viewport(0, 0, W, H);
+      gl.uniform1f(uYaw, yaw);
+      gl.uniform1f(uPitch, pitch);
+      gl.uniform2f(uSc, asp >= 1 ? f / asp : f, asp >= 1 ? f : f * asp);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+      if (opts.onview) opts.onview(api.getView());
+    }
+
+    var api = {
+      getView: function () { return { yaw: yaw, pitch: pitch, fov: fov / DEG }; },
+      setView: function (y, p, f) { yaw = y; pitch = p; if (f) fov = f * DEG; clampView(); dirty = true; },
+      setFov: function (deg) { fov = deg * DEG; clampView(); dirty = true; },
+      zoom: function (factor) { fov *= factor; clampView(); touch(); },
+      setAutoRotate: function (b) { auto = !!b; dirty = true; },
+      setImage: function (im) { upload(im); }
+    };
+    clampView();
+    requestAnimationFrame(frame);
+    return api;
+  }
+
+  /* ---------- Code that runs inside the exported file ---------- */
+  function boot(IMG, SET) {
+    var $ = function (id) { return document.getElementById(id); };
+    $('t').textContent = SET.title || '';
+    var im = new Image();
+    im.onload = function () {
+      var api = createPano($('c'), im, { yaw: SET.yaw, pitch: SET.pitch, fov: SET.fov, autorotate: SET.autorotate });
+      if (!api) { $('m').style.display = 'flex'; return; }
+      var rot = !!SET.autorotate, br = $('b-rot');
+      function sync() { br.className = rot ? 'on' : ''; br.setAttribute('aria-pressed', rot ? 'true' : 'false'); }
+      sync();
+      br.onclick = function () { rot = !rot; api.setAutoRotate(rot); sync(); };
+      $('b-in').onclick = function () { api.zoom(0.8); };
+      $('b-out').onclick = function () { api.zoom(1.25); };
+      var bf = $('b-full');
+      if (!document.fullscreenEnabled) { bf.style.display = 'none'; }
+      else {
+        bf.onclick = function () {
+          try {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else document.documentElement.requestFullscreen();
+          } catch (e) {}
+        };
+      }
+      setTimeout(function () { $('h').style.opacity = '0'; }, 5000);
+    };
+    im.src = IMG;
+  }
+
+  var EXPORT_CSS =
+    'html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}' +
+    '#c{position:absolute;left:0;top:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;outline:none}#c:active{cursor:grabbing}' +
+    '#t{position:absolute;left:16px;top:14px;right:16px;color:#fff;font-weight:600;font-size:17px;line-height:1.25;text-shadow:0 1px 8px rgba(0,0,0,.75);pointer-events:none}' +
+    '#bar{position:absolute;right:12px;bottom:12px;display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}' +
+    '#bar button{height:40px;min-width:40px;padding:0 12px;border:1px solid rgba(255,255,255,.35);border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}' +
+    '#bar button.on{background:#fff;color:#000}#bar button:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
+    '#h{position:absolute;left:0;right:0;bottom:70px;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 6px rgba(0,0,0,.8);pointer-events:none;transition:opacity .6s}' +
+    '#m{position:absolute;left:0;top:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;color:#fff;padding:24px;text-align:center}';
+
+  var EXPORT_BODY =
+    '<canvas id="c" tabindex="0" aria-label="360 degree panorama"></canvas>' +
+    '<div id="t"></div>' +
+    '<div id="h">Drag to look around. Scroll or pinch to zoom.</div>' +
+    '<div id="bar"><button id="b-rot" type="button">Auto-rotate</button><button id="b-in" type="button" aria-label="Zoom in">+</button>' +
+    '<button id="b-out" type="button" aria-label="Zoom out">−</button><button id="b-full" type="button">Full screen</button></div>' +
+    '<div id="m">This browser cannot show the 360° view because WebGL is turned off.</div>';
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function buildHtml(dataUrl, set) {
+    var json = function (o) { return JSON.stringify(o).replace(/</g, '\\u003c'); };
+    return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+      '<title>' + esc(set.title || 'Panorama') + '</title><style>' + EXPORT_CSS + '</style></head><body>' +
+      EXPORT_BODY +
+      '<script>\n' + createPano.toString() + '\n' + boot.toString() + '\nboot(' + json(dataUrl) + ',' + json(set) + ');\n<' + '/script></body></html>';
+  }
+
+  /* ---------- Sample panorama so the page works before any upload ---------- */
+  function makeSample() {
+    var W = 2048, H = 1024, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    var sky = x.createLinearGradient(0, 0, 0, H / 2);
+    sky.addColorStop(0, '#1d3f7a'); sky.addColorStop(1, '#a5c9ea');
+    x.fillStyle = sky; x.fillRect(0, 0, W, H / 2);
+    var ground = x.createLinearGradient(0, H / 2, 0, H);
+    ground.addColorStop(0, '#668566'); ground.addColorStop(1, '#25332a');
+    x.fillStyle = ground; x.fillRect(0, H / 2, W, H / 2);
+    x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(W * 0.62, H * 0.3, 58, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 2;
+    var d, l, px, py;
+    for (d = 0; d <= 360; d += 15) { px = d / 360 * W; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, H); x.stroke(); }
+    for (l = -60; l <= 60; l += 30) { py = H / 2 - l / 180 * H; x.beginPath(); x.moveTo(0, py); x.lineTo(W, py); x.stroke(); }
+    x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 5;
+    x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke();
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '600 120px "Space Grotesk", system-ui, sans-serif';
+    x.fillText('FRONT', W * 0.5, H * 0.38);
+    x.fillText('RIGHT', W * 0.75, H * 0.38);
+    x.fillText('LEFT', W * 0.25, H * 0.38);
+    x.fillText('BACK', 0, H * 0.38);
+    x.fillText('BACK', W, H * 0.38);
+    x.font = '500 46px "Inter", system-ui, sans-serif';
+    x.fillText('Sample. Apni panorama upload karo.', W * 0.5, H * 0.64);
+    return c;
+  }
+
+  /* ---------- Page wiring ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('pano'), stage = $('stage');
+  var state = { img: null, file: null, titleEdited: false, startYaw: 0, startPitch: 0, view: { yaw: 0, pitch: 0, fov: 75 } };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('auto').checked = !reduce;
+
+  state.img = makeSample();
+  var api = createPano(canvas, state.img, {
+    yaw: 0, pitch: 0, fov: 75, autorotate: $('auto').checked,
+    onview: function (v) {
+      state.view = v;
+      var r = Math.round(v.fov);
+      if (+$('fov').value !== r) { $('fov').value = r; $('fovout').textContent = r + '°'; }
+    }
+  });
+  if (!api) { $('nogl').hidden = false; canvas.hidden = true; }
+
+  function saveFile(name, blob) {
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
+  function setStatus(msg, cls) { var s = $('status'); s.textContent = msg; s.className = 'note' + (cls ? ' ' + cls : ''); }
+
+  $('auto').addEventListener('change', function () { if (api) api.setAutoRotate(this.checked); });
+  $('fov').addEventListener('input', function () {
+    $('fovout').textContent = this.value + '°';
+    if (api) api.setFov(+this.value);
+  });
+  $('title').addEventListener('input', function () { state.titleEdited = true; });
+  $('setstart').addEventListener('click', function () {
+    state.startYaw = state.view.yaw; state.startPitch = state.view.pitch;
+    var deg = Math.round(state.view.yaw * 180 / Math.PI), pit = Math.round(state.view.pitch * 180 / Math.PI);
+    $('startnote').textContent = 'Start direction set: ' + deg + '° left/right, ' + pit + '° up/down.';
+  });
+
+  function loadFile(f) {
+    if (!f || !/^image\//.test(f.type)) { setStatus('Sirf image file chuno (JPG, PNG ya WebP).', 'warn'); return; }
+    var url = URL.createObjectURL(f);
+    var im = new Image();
+    im.onload = function () {
+      state.img = im; state.file = f;
+      var w = im.naturalWidth, h = im.naturalHeight;
+      if (api) { api.setImage(im); api.setView(0, 0, +$('fov').value); }
+      state.startYaw = 0; state.startPitch = 0;
+      $('startnote').textContent = 'Start direction: seedha aage.';
+      var mb = (f.size / 1048576).toFixed(1);
+      $('imgmeta').textContent = f.name + ' · ' + w + '×' + h + ' px · ' + mb + ' MB';
+      $('caption').textContent = f.name;
+      var warn = $('ratiowarn');
+      if (Math.abs(w / h - 2) > 0.05) {
+        warn.hidden = false;
+        warn.textContent = 'Ye image 2:1 ratio ki nahi hai. Sahi 360° panorama (equirectangular) hamesha 2:1 hoti hai, warna preview kheencha hua dikhega.';
+      } else { warn.hidden = true; }
+      if (!state.titleEdited) {
+        $('title').value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim().slice(0, 80);
+      }
+      setStatus('Image load ho gayi. Ab download kar sakte ho.');
+    };
+    im.onerror = function () { setStatus('Ye image khul nahi paayi. Dusri file try karo.', 'warn'); };
+    im.src = url;
+  }
+  $('file').addEventListener('change', function () { loadFile(this.files && this.files[0]); this.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (n) {
+    stage.addEventListener(n, function (e) { e.preventDefault(); stage.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (n) {
+    stage.addEventListener(n, function (e) { e.preventDefault(); stage.classList.remove('over'); });
+  });
+  stage.addEventListener('drop', function (e) { loadFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
+
+  function readAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(r.result); };
+      r.onerror = function () { reject(new Error('read failed')); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function buildDataUrl() {
+    var q = $('size').value, src = state.img;
+    if (q === 'orig' && state.file && state.file.type === 'image/jpeg') return readAsDataUrl(state.file);
+    var sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+    var tw = q === 'orig' ? sw : Math.min(sw, +q);
+    for (var tries = 0; tries < 4; tries++) {
+      var th = Math.round(sh * tw / sw);
+      var c = document.createElement('canvas');
+      c.width = tw; c.height = th;
+      var x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(src, 0, 0, tw, th);
+      var out = c.toDataURL('image/jpeg', 0.88);
+      if (out.length > 100) return out;
+      tw = Math.round(tw / 2);
+    }
+    throw new Error('image too large for this browser');
+  }
+
+  function slug(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'panorama';
+  }
+
+  $('export').addEventListener('click', async function () {
+    var btn = this;
+    btn.disabled = true;
+    setStatus('File ban rahi hai…');
+    try {
+      var dataUrl = await buildDataUrl();
+      var title = $('title').value.trim();
+      var html = buildHtml(dataUrl, {
+        title: title,
+        yaw: state.startYaw,
+        pitch: state.startPitch,
+        fov: +$('fov').value,
+        autorotate: $('auto').checked
+      });
+      var blob = new Blob([html], { type: 'text/html' });
+      saveFile(slug(title) + '.html', blob);
+      setStatus('File download ho rahi hai (' + (blob.size / 1048576).toFixed(1) + ' MB). Downloads folder check karo. Ye file kisi bhi browser me khulegi.', 'ok');
+    } catch (err) {
+      var code = err && err.code;
+      if (code === 'declined') setStatus('Download cancel hua.');
+      else if (code === 'too_large') setStatus('File bahut badi hai. "2048 px wide" option chuno aur dobara try karo.', 'warn');
+      else if (code === 'host_unavailable') setStatus('Is app me file save nahi ho sakti. Artifact ko browser ya computer par kholo.', 'warn');
+      else if (code === 'rate_limited') setStatus('Thoda ruko, phir dobara dabao.', 'warn');
+      else setStatus('Export nahi ho paaya: ' + ((err && err.message) || 'unknown error') + '. Chhota size option try karo.', 'warn');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+</body></html>
