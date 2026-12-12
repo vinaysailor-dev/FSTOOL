@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Array Tool - Horizontal + Vertical</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; display: flex; height: 100vh; background: #1e1e1e; color: #ddd; }
+  #panel { width: 310px; padding: 14px; background: #2b2b2b; overflow-y: auto; border-right: 1px solid #444; }
+  #panel h2 { margin: 0 0 6px; font-size: 17px; color: #fff; }
+  #panel h3 { margin: 16px 0 6px; font-size: 13px; color: #8ab4f8; text-transform: uppercase; letter-spacing: .5px; }
+  label { display: block; font-size: 12px; margin: 8px 0 2px; color: #bbb; }
+  input[type=number], select { width: 100%; padding: 6px; background: #1e1e1e; color: #fff; border: 1px solid #555; border-radius: 4px; }
+  .row { display: flex; gap: 8px; } .row > div { flex: 1; }
+  .check { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: #ccc; }
+  .axis { border: 1px solid #444; border-radius: 6px; padding: 8px 10px 10px; margin-top: 10px; }
+  .axis h4 { margin: 0 0 4px; font-size: 13px; }
+  .axis.h h4 { color: #ffd166; } .axis.v h4 { color: #7ee787; }
+  button { width: 100%; padding: 9px; margin-top: 8px; border: 0; border-radius: 4px; background: #3b7ddd; color: #fff; font-size: 13px; cursor: pointer; }
+  button.grey { background: #555; } button.green { background: #2e9e5b; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  #status { margin-top: 10px; padding: 8px; background: #1e1e1e; border-radius: 4px; font-size: 12px; color: #ffd166; min-height: 34px; }
+  #result { margin-top: 10px; padding: 8px; background: #1e1e1e; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+  #result b { color: #7ee787; } .warn { color: #ff7b72; }
+  #totalBox { margin: 6px 0 4px; padding: 10px; background: #0f2a1a; border: 2px solid #2e9e5b; border-radius: 8px; text-align: center; }
+  #totalLabel { font-size: 12px; letter-spacing: 1px; color: #9be3b6; }
+  #totalNum { font-size: 52px; font-weight: bold; color: #7ee787; line-height: 1.1; }
+  #totalSub { font-size: 13px; color: #fff; }
+  #placedSub { font-size: 11px; color: #9be3b6; margin-top: 4px; }
+  #measureOut { margin-top: 8px; padding: 8px; background: #1e1e1e; border-radius: 4px; font-size: 12px; line-height: 1.6; border-left: 3px solid #00d2ff; }
+  #measureOut b { color: #00d2ff; }
+  #wrap { flex: 1; position: relative; }
+  canvas { width: 100%; height: 100%; display: block; background: #121212; cursor: crosshair; }
+  #hint { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: #888; pointer-events: none; }
+  #coords { position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: #aaa; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <h2>Array Tool (H + V)</h2>
+
+  <div id="totalBox">
+    <div id="totalLabel">TOTAL OBJECTS</div>
+    <div id="totalNum">0</div>
+    <div id="totalSub">No tables yet</div>
+    <div id="placedSub">Already placed in drawing: 0</div>
+  </div>
+
+  <h3>0. Room / Canvas size</h3>
+  <div class="row">
+    <div><label>Room Length X (mm)</label><input type="number" id="rl" value="10000"></div>
+    <div><label>Room Width Y (mm)</label><input type="number" id="rw" value="6000"></div>
+  </div>
+  <label>Margin from walls (mm)</label>
+  <input type="number" id="margin" value="0" min="0">
+  <button id="btnFill">Fill whole room (auto corners, uses margin)</button>
+
+  <h3>1. Table (rectangle) size</h3>
+  <div class="row">
+    <div><label>Width X (mm)</label><input type="number" id="tw" value="1200"></div>
+    <div><label>Depth Y (mm)</label><input type="number" id="th" value="600"></div>
+  </div>
+  <div class="check"><input type="checkbox" id="rot"><span>Rotate table 90° (swap width and depth)</span></div>
+
+  <h3>2. Horizontal and Vertical settings</h3>
+
+  <div class="axis h">
+    <h4>HORIZONTAL (columns, along X)</h4>
+    <select id="hmode">
+      <option value="count_gap">A) Number + Gap</option>
+      <option value="fit">B) Point to point: how many FIT</option>
+      <option value="count_between">C) Point to point: Number given, Gap auto</option>
+    </select>
+    <div class="row">
+      <div id="hgapBox"><label>Gap (mm)</label><input type="number" id="hgap" value="100"></div>
+      <div id="hcountBox"><label>Number</label><input type="number" id="hcount" value="5" min="1"></div>
+    </div>
+    <div class="check" id="hevenBox"><input type="checkbox" id="heven"><span>Spread leftover evenly</span></div>
+  </div>
+
+  <div class="axis v">
+    <h4>VERTICAL (rows, along Y)</h4>
+    <select id="vmode">
+      <option value="count_gap">A) Number + Gap</option>
+      <option value="fit">B) Point to point: how many FIT</option>
+      <option value="count_between">C) Point to point: Number given, Gap auto</option>
+    </select>
+    <div class="row">
+      <div id="vgapBox"><label>Gap (mm)</label><input type="number" id="vgap" value="100"></div>
+      <div id="vcountBox"><label>Number</label><input type="number" id="vcount" value="3" min="1"></div>
+    </div>
+    <div class="check" id="vevenBox"><input type="checkbox" id="veven"><span>Spread leftover evenly</span></div>
+  </div>
+
+  <div class="check"><input type="checkbox" id="gridsnap" checked><span>Snap to grid (100 mm)</span></div>
+
+  <h3>3. Pick two corner points</h3>
+  <button id="btnStart">Start Array (pick 2 corners)</button>
+  <div id="status">Press "Start Array".</div>
+  <div id="result">No array yet.</div>
+
+  <button class="green" id="btnPlace" disabled>Place array in drawing</button>
+
+  <h3>4. Edit placed tables</h3>
+  <div style="font-size:11px;color:#aaa;line-height:1.5">
+    Click = select one<br>Double-click = select whole array<br>Shift+click = add / remove<br>
+    Drag empty area = box select (left→right: fully inside, right→left: touching)<br>
+    Drag a selected table = move all selected<br>Ctrl+C / Ctrl+V = copy / paste, Delete = delete, Ctrl+A = all, Esc = deselect
+  </div>
+  <div class="row">
+    <div><button class="grey" id="btnSelAll">Select all</button></div>
+    <div><button class="grey" id="btnDel">Delete selected</button></div>
+  </div>
+  <div class="row">
+    <div><button class="grey" id="btnCopy">Copy</button></div>
+    <div><button class="grey" id="btnPaste">Paste</button></div>
+  </div>
+  <h3>5. Measure distance</h3>
+  <div style="font-size:11px;color:#aaa;line-height:1.5">Drawing unit is always <b>mm</b>. Result is shown in mm and feet.</div>
+  <select id="mkind">
+    <option value="obj">Object to object (edge to edge gap)</option>
+    <option value="p2p">Point to point (snaps to corners / midpoints)</option>
+  </select>
+  <button id="btnMeasure">Start Measure</button>
+  <div id="measureOut">No measurement yet.</div>
+  <button class="grey" id="btnMClear">Clear measurements</button>
+
+  <button class="grey" id="btnClear">Clear placed tables</button>
+  <button class="grey" id="btnDxf">Export placed tables as DXF</button>
+</div>
+
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="hint">Mouse wheel = zoom | Middle or right mouse drag = pan | Esc = cancel</div>
+  <div id="coords"></div>
+</div>
+
+<script>
+/* =====================================================================
+   PART 1 - ARRAY MATH  (pure calculation, no drawing, no HTML)
+   Copy THIS part into your DXF viewer.
+
+   Idea: the 2 clicked points are opposite corners of a window.
+     Horizontal extent = |B.x - A.x|      Vertical extent = |B.y - A.y|
+   Each direction (H and V) has its own mode, gap and number.
+   The first table sits at corner A. The array grows toward point B.
+   ===================================================================== */
+
+/* One direction only. size = table size in that direction. */
+function computeAxis(extent, size, mode, gap, count, even) {
+  let n, g = gap, warning = '';
+  if (mode === 'count_gap') {                 // A) number + gap given
+    n = Math.max(1, Math.floor(count));
+  } else if (mode === 'fit') {                // B) how many fit between the points
+    n = Math.floor((extent + g + 1e-6) / (size + g));
+    if (n < 1) { n = 0; warning = 'Not even one table fits.'; }
+    else if (even && n > 1) g = (extent - n * size) / (n - 1);
+  } else {                                    // C) number given, gap calculated
+    n = Math.max(1, Math.floor(count));
+    g = n > 1 ? (extent - n * size) / (n - 1) : 0;
+    if (g < 0) warning = 'Tables overlap (too many for this distance).';
+  }
+  const used = n > 0 ? n * size + (n - 1) * g : 0;
+  return { n, gap: g, used, extent, leftover: extent - used, warning };
+}
+
+/* Full 2D array. p = { start, end, tableW, tableH, rotate,
+                        h: {mode,gap,count,even}, v: {mode,gap,count,even} } */
+function computeArray(p) {
+  const w = p.rotate ? p.tableH : p.tableW;   // size along X
+  const d = p.rotate ? p.tableW : p.tableH;   // size along Y
+  const dx = p.end.x - p.start.x, dy = p.end.y - p.start.y;
+  const sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;   // growing direction
+
+  const H = computeAxis(Math.abs(dx), w, p.h.mode, p.h.gap, p.h.count, p.h.even);
+  const V = computeAxis(Math.abs(dy), d, p.v.mode, p.v.gap, p.v.count, p.v.even);
+
+  const rects = [];
+  for (let j = 0; j < V.n; j++) {
+    for (let i = 0; i < H.n; i++) {
+      const x0 = p.start.x + sx * i * (w + H.gap);
+      const y0 = p.start.y + sy * j * (d + V.gap);
+      const x1 = x0 + sx * w, y1 = y0 + sy * d;
+      rects.push([{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}]);
+    }
+  }
+  const total = H.n * V.n;
+  return { rects, H, V, cols: H.n, rows: V.n, total,
+           totalArea_m2: total * w * d / 1e6,
+           warning: [H.warning && 'Horizontal: ' + H.warning, V.warning && 'Vertical: ' + V.warning].filter(Boolean).join(' ') };
+}
+
+/* Simple DXF writer: each rectangle becomes 4 LINE entities */
+function rectsToDxf(allRects) {
+  let s = '0\nSECTION\n2\nENTITIES\n';
+  allRects.forEach(r => {
+    for (let i = 0; i < 4; i++) {
+      const a = r[i], b = r[(i + 1) % 4];
+      s += '0\nLINE\n8\nARRAY\n10\n' + a.x + '\n20\n' + a.y + '\n30\n0\n11\n' + b.x + '\n21\n' + b.y + '\n31\n0\n';
+    }
+  });
+  return s + '0\nENDSEC\n0\nEOF\n';
+}
+
+/* =====================================================================
+   PART 2 - DRAWING + MOUSE + UI  (demo page only; your viewer already
+   has drawing, zoom and snapping)
+   ===================================================================== */
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+/* Room = 4 wall lines, built from the Room Length / Width inputs.
+   (In your viewer, this is simply your drawing / the room outline.) */
+let demoLines = [];
+function roomSize() { return { L: Math.max(1, +$('rl').value || 1), W: Math.max(1, +$('rw').value || 1) }; }
+function buildRoom() {
+  const { L, W } = roomSize();
+  demoLines = [
+    [{x:0,y:0},{x:L,y:0}], [{x:L,y:0},{x:L,y:W}],
+    [{x:L,y:W},{x:0,y:W}], [{x:0,y:W},{x:0,y:0}]
+  ];
+}
+buildRoom();
+/* Every placed table is an object: { id, gid (array group), c (4 corners), sel (selected?) } */
+const placed = [];
+let nextId = 1, nextGid = 1;
+let clipboard = null;                 // copied tables
+let pasteMode = false, pasteBase = null;
+let dragState = null, boxState = null;
+let hoverRaw = null;                          // un-snapped mouse position (world)
+const measure = { on: false, kind: 'obj', first: null };
+const measurements = [];                      // finished measurements, stay on screen until cleared
+let view = { s: 0.08, ox: 60, oy: 0 };
+let step = 0;   // 0 idle, 1 pick corner A, 2 pick corner B, 3 locked
+let startPt = null, endPt = null, hover = null, lastResult = null;
+
+function getParams() {
+  return {
+    start: startPt, end: endPt || hover || startPt,
+    tableW: +$('tw').value || 1, tableH: +$('th').value || 1, rotate: $('rot').checked,
+    h: { mode: $('hmode').value, gap: +$('hgap').value || 0, count: +$('hcount').value || 1, even: $('heven').checked },
+    v: { mode: $('vmode').value, gap: +$('vgap').value || 0, count: +$('vcount').value || 1, even: $('veven').checked }
+  };
+}
+
+function resize() {
+  const r = cv.getBoundingClientRect();
+  cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  draw();
+}
+function fitView() {
+  const r = cv.getBoundingClientRect();
+  const { L, W } = roomSize();
+  view.s = Math.min((r.width - 120) / L, (r.height - 120) / W);
+  view.ox = 60; view.oy = r.height - 60;
+}
+const toScr = p => ({ x: view.ox + p.x * view.s, y: view.oy - p.y * view.s });
+const toWorld = (x, y) => ({ x: (x - view.ox) / view.s, y: (view.oy - y) / view.s });
+
+function snap(w) {
+  const pts = [];
+  demoLines.forEach(l => { pts.push(l[0], l[1], { x:(l[0].x+l[1].x)/2, y:(l[0].y+l[1].y)/2 }); });
+  placed.forEach(o => { if (o.sel && dragState) return; o.c.forEach(c => pts.push(c)); }); // while moving, don't snap to the moving tables
+  let best = null, bd = 12 / view.s;
+  pts.forEach(p => { const d = Math.hypot(p.x - w.x, p.y - w.y); if (d < bd) { bd = d; best = p; } });
+  if (best) return { x: best.x, y: best.y, snapped: true };
+  if ($('gridsnap').checked) return { x: Math.round(w.x / 100) * 100, y: Math.round(w.y / 100) * 100 };
+  return w;
+}
+
+function draw() {
+  const r = cv.getBoundingClientRect();
+  ctx.clearRect(0, 0, r.width, r.height);
+
+  ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 1.5;
+  demoLines.forEach(l => { const a = toScr(l[0]), b = toScr(l[1]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); });
+
+  // room size labels
+  const rs = roomSize();
+  ctx.fillStyle = '#aaa'; ctx.font = '12px Arial';
+  const bl = toScr({ x: 0, y: 0 }), br = toScr({ x: rs.L, y: 0 }), tl = toScr({ x: 0, y: rs.W });
+  ctx.fillText(rs.L + ' mm', (bl.x + br.x) / 2 - 20, bl.y + 18);
+  ctx.save(); ctx.translate(bl.x - 12, (bl.y + tl.y) / 2 + 20); ctx.rotate(-Math.PI / 2);
+  ctx.fillText(rs.W + ' mm', 0, 0); ctx.restore();
+
+  placed.forEach(o => o.sel ? drawRect(o.c, 'rgba(255,122,60,0.35)', '#ff7a3c')
+                            : drawRect(o.c, 'rgba(80,160,255,0.25)', '#4aa3ff'));
+
+  // paste ghost (follows the mouse)
+  if (pasteMode && clipboard && pasteBase) {
+    const h = hover || pasteBase, dx = h.x - pasteBase.x, dy = h.y - pasteBase.y;
+    ctx.setLineDash([5, 3]);
+    clipboard.forEach(it => drawRect(it.c.map(p => ({ x: p.x + dx, y: p.y + dy })), 'rgba(126,231,135,0.25)', '#7ee787'));
+    ctx.setLineDash([]);
+  }
+  // selection box: left->right = WINDOW (blue, must be fully inside), right->left = CROSSING (green, touching)
+  if (boxState) {
+    const crossing = boxState.x1 < boxState.x0;
+    ctx.setLineDash(crossing ? [6, 4] : []);
+    ctx.fillStyle = crossing ? 'rgba(126,231,135,0.12)' : 'rgba(80,160,255,0.12)';
+    ctx.strokeStyle = crossing ? '#7ee787' : '#4aa3ff'; ctx.lineWidth = 1;
+    const bx = Math.min(boxState.x0, boxState.x1), by = Math.min(boxState.y0, boxState.y1);
+    const bw = Math.abs(boxState.x1 - boxState.x0), bh = Math.abs(boxState.y1 - boxState.y0);
+    ctx.fillRect(bx, by, bw, bh); ctx.strokeRect(bx, by, bw, bh); ctx.setLineDash([]);
+  }
+
+  // finished measurements + live measurement preview
+  measurements.forEach(m => drawMeasure(m, false));
+  if (measure.on && measure.first) {
+    if (measure.kind === 'obj') {
+      const f = measure.first, fb = bbox(f.c), s1 = toScr({ x: fb.minx, y: fb.maxy }), s2 = toScr({ x: fb.maxx, y: fb.miny });
+      ctx.strokeStyle = '#00d2ff'; ctx.lineWidth = 2; ctx.strokeRect(s1.x, s1.y, s2.x - s1.x, s2.y - s1.y);   // first object outlined
+      const o = hoverRaw && hitTest(hoverRaw);
+      if (o && o !== f) drawMeasure(measureObjects(f, o), true);
+    } else if (hover) {
+      drawMeasure(measurePoints(measure.first, hover), true);
+    }
+  } else if (measure.on && measure.kind === 'obj' && hoverRaw) {
+    const o = hitTest(hoverRaw);
+    if (o) { const b = bbox(o.c), s1 = toScr({ x: b.minx, y: b.maxy }), s2 = toScr({ x: b.maxx, y: b.miny });
+             ctx.strokeStyle = '#00d2ff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.strokeRect(s1.x, s1.y, s2.x - s1.x, s2.y - s1.y); ctx.setLineDash([]); }
+  }
+
+  if (startPt) {
+    const prm = getParams();
+    const res = computeArray(prm);
+    lastResult = res;
+    const a = toScr(prm.start), b = toScr(prm.end);
+
+    // the 2-corner window
+    ctx.setLineDash([6, 4]); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1;
+    ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.setLineDash([]);
+
+    res.rects.forEach(rc => drawRect(rc, 'rgba(255,209,102,0.28)', '#ffd166'));
+    [a, b].forEach(p => { ctx.fillStyle = '#ff5f56'; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); });
+
+    ctx.fillStyle = '#fff'; ctx.font = '12px Arial';
+    ctx.fillText(res.cols + ' x ' + res.rows + ' = ' + res.total + ' tables', Math.min(a.x, b.x) + 6, Math.min(a.y, b.y) - 8);
+    showResult(res);
+  }
+  if (hover && ((step > 0 && step < 3) || (measure.on && measure.kind === 'p2p'))) {
+    const h = toScr(hover);
+    ctx.strokeStyle = hover.snapped ? '#00ff99' : '#ff5f56'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(h.x - 5, h.y - 5, 10, 10);
+  }
+}
+
+function drawRect(corners, fill, stroke) {
+  ctx.beginPath();
+  corners.forEach((c, i) => { const p = toScr(c); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke();
+}
+
+function showResult(r) {
+  let h = 'Columns (H): <b>' + r.cols + '</b> &nbsp; Rows (V): <b>' + r.rows + '</b><br>' +
+          'Total tables: <b>' + r.total + '</b><br>' +
+          'Horizontal gap: <b>' + r.H.gap.toFixed(1) + ' mm</b> (leftover ' + r.H.leftover.toFixed(0) + ')<br>' +
+          'Vertical gap: <b>' + r.V.gap.toFixed(1) + ' mm</b> (leftover ' + r.V.leftover.toFixed(0) + ')<br>' +
+          'Total table area: <b>' + r.totalArea_m2.toFixed(2) + ' m²</b>';
+  if (r.warning) h += '<br><span class="warn">' + r.warning + '</span>';
+  $('result').innerHTML = h;
+  updateTotal(r);
+}
+
+/* Big TOTAL box at the top of the panel */
+/* BIG NUMBER = every object in the drawing (placed + pasted) + the array being previewed.
+   It refreshes after place, copy/paste, delete, clear and while previewing. */
+let previewTotal = 0, previewDesc = '';
+function updateTotal(r) {
+  previewTotal = r ? r.total : 0;
+  previewDesc = r ? r.cols + ' columns x ' + r.rows + ' rows' : '';
+  updatePlacedInfo();
+}
+function updatePlacedInfo() {
+  const sel = placed.filter(o => o.sel).length;
+  $('totalNum').textContent = placed.length + previewTotal;
+  $('totalSub').textContent = previewTotal
+    ? 'Placed ' + placed.length + '  +  new array ' + previewTotal + ' (' + previewDesc + ')'
+    : (placed.length ? 'All placed tables in the drawing' : 'No tables yet');
+  $('placedSub').textContent = 'Placed in drawing: ' + placed.length + '  |  Selected: ' + sel;
+}
+
+/* ---------- selection helpers ---------- */
+function bbox(c) {
+  const xs = c.map(p => p.x), ys = c.map(p => p.y);
+  return { minx: Math.min(...xs), maxx: Math.max(...xs), miny: Math.min(...ys), maxy: Math.max(...ys) };
+}
+function hitTest(w) {                       // topmost table under a world point
+  for (let i = placed.length - 1; i >= 0; i--) {
+    const b = bbox(placed[i].c);
+    if (w.x >= b.minx && w.x <= b.maxx && w.y >= b.miny && w.y <= b.maxy) return placed[i];
+  }
+  return null;
+}
+function clearSel() { placed.forEach(o => o.sel = false); }
+function selectAll() { placed.forEach(o => o.sel = true); updatePlacedInfo(); draw(); }
+function deleteSel() {
+  for (let i = placed.length - 1; i >= 0; i--) if (placed[i].sel) placed.splice(i, 1);
+  updatePlacedInfo(); draw();
+}
+function copySel() {
+  const sel = placed.filter(o => o.sel);
+  if (!sel.length) { $('status').textContent = 'Nothing selected to copy.'; return; }
+  clipboard = sel.map(o => ({ gid: o.gid, c: o.c.map(p => ({ x: p.x, y: p.y })) }));
+  $('status').textContent = 'Copied ' + clipboard.length + ' table(s). Press Ctrl+V (or Paste) and click where to put them.';
+}
+function startPaste() {
+  if (!clipboard || !clipboard.length) { $('status').textContent = 'Clipboard is empty. Select tables and Copy first.'; return; }
+  step = 0; startPt = endPt = null; $('btnPlace').disabled = true; updateTotal(null);
+  const all = clipboard.flatMap(it => it.c), b = bbox(all);
+  pasteBase = { x: b.minx, y: b.miny };          // bottom-left of the copied group sticks to the mouse
+  pasteMode = true;
+  $('status').textContent = 'Move the mouse and click to paste. Esc cancels.'; draw();
+}
+function doPaste(pt) {
+  const dx = pt.x - pasteBase.x, dy = pt.y - pasteBase.y, gmap = new Map();
+  clearSel();
+  clipboard.forEach(it => {
+    if (!gmap.has(it.gid)) gmap.set(it.gid, nextGid++);   // keeps pasted tables grouped like the original
+    placed.push({ id: nextId++, gid: gmap.get(it.gid), c: it.c.map(p => ({ x: p.x + dx, y: p.y + dy })), sel: true });
+  });
+  pasteMode = false;
+  $('status').textContent = 'Pasted. The new tables are selected: drag to move, or Ctrl+V to paste again.';
+  updatePlacedInfo(); draw();
+}
+function finishBox() {
+  const b = boxState;
+  if (Math.abs(b.x1 - b.x0) < 4 && Math.abs(b.y1 - b.y0) < 4) return;   // just a click on empty space
+  const p1 = toWorld(b.x0, b.y0), p2 = toWorld(b.x1, b.y1);
+  const minx = Math.min(p1.x, p2.x), maxx = Math.max(p1.x, p2.x), miny = Math.min(p1.y, p2.y), maxy = Math.max(p1.y, p2.y);
+  const crossing = b.x1 < b.x0;
+  placed.forEach(o => {
+    const t = bbox(o.c);
+    const inside = t.minx >= minx && t.maxx <= maxx && t.miny >= miny && t.maxy <= maxy;
+    const touch = !(t.maxx < minx || t.minx > maxx || t.maxy < miny || t.miny > maxy);
+    if (crossing ? touch : inside) o.sel = true;
+  });
+}
+function selectionMouseDown(e, sx, sy, wRaw) {
+  const hit = hitTest(wRaw);
+  if (hit) {
+    if (e.detail >= 2) {                                   // double-click = whole array (same group)
+      if (!e.shiftKey) clearSel();
+      placed.forEach(o => { if (o.gid === hit.gid) o.sel = true; });
+    } else if (e.shiftKey) hit.sel = !hit.sel;             // Shift+click = add / remove
+    else if (!hit.sel) { clearSel(); hit.sel = true; }     // click = select only this one
+    if (hit.sel) {                                         // start drag-move of everything selected
+      dragState = { base: snap(wRaw), orig: new Map(placed.filter(o => o.sel).map(o => [o, o.c.map(p => ({ x: p.x, y: p.y }))])) };
+    }
+  } else {
+    if (!e.shiftKey) clearSel();
+    boxState = { x0: sx, y0: sy, x1: sx, y1: sy };         // start box selection
+  }
+  updatePlacedInfo(); draw();
+}
+
+/* =====================================================================
+   MEASURE TOOL  (drawing unit = mm always; feet only for display)
+   Copy these functions too if you want the measure tool in your viewer.
+   ===================================================================== */
+const MM_PER_FT = 304.8, MM_PER_IN = 25.4;
+function fmtFull(mm) {                       // 1234.5 mm = 4.050 ft (4 ft 0.60 in)
+  let inch = mm / MM_PER_IN, f = Math.floor(inch / 12), i = inch - f * 12;
+  if (i.toFixed(2) === '12.00') { f++; i = 0; }
+  return mm.toFixed(1) + ' mm = ' + (mm / MM_PER_FT).toFixed(3) + ' ft (' + f + ' ft ' + i.toFixed(2) + ' in)';
+}
+function fmtShort(mm) { return mm.toFixed(0) + ' mm | ' + (mm / MM_PER_FT).toFixed(2) + ' ft'; }
+
+/* Point to point */
+function measurePoints(a, b) {
+  const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+  return { kind: 'p2p', p1: { x: a.x, y: a.y }, p2: { x: b.x, y: b.y }, dist: Math.hypot(dx, dy), dx, dy };
+}
+/* Object to object: shortest edge-to-edge distance between two (axis-aligned) rectangles.
+   dx / dy = the gap in each direction (0 if the two objects overlap in that direction). */
+function measureObjects(A, B) {
+  const a = bbox(A.c), b = bbox(B.c);
+  function axis(amin, amax, bmin, bmax) {
+    if (amax < bmin) return { p: amax, q: bmin, gap: bmin - amax };
+    if (bmax < amin) return { p: amin, q: bmax, gap: amin - bmax };
+    const m = (Math.max(amin, bmin) + Math.min(amax, bmax)) / 2;   // overlapping: draw line in the middle of the overlap
+    return { p: m, q: m, gap: 0 };
+  }
+  const X = axis(a.minx, a.maxx, b.minx, b.maxx), Y = axis(a.miny, a.maxy, b.miny, b.maxy);
+  const ca = { x: (a.minx + a.maxx) / 2, y: (a.miny + a.maxy) / 2 }, cb = { x: (b.minx + b.maxx) / 2, y: (b.miny + b.maxy) / 2 };
+  return { kind: 'obj', p1: { x: X.p, y: Y.p }, p2: { x: X.q, y: Y.q }, dist: Math.hypot(X.gap, Y.gap), dx: X.gap, dy: Y.gap,
+           centre: Math.hypot(cb.x - ca.x, cb.y - ca.y) };
+}
+function drawMeasure(m, live) {
+  const a = toScr(m.p1), b = toScr(m.p2);
+  ctx.strokeStyle = live ? '#ffffff' : '#00d2ff'; ctx.lineWidth = 1.6; ctx.setLineDash(live ? [5, 4] : []);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+  [a, b].forEach(p => { ctx.fillStyle = '#00d2ff'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, 7); ctx.fill(); });
+  const txt = fmtShort(m.dist);
+  ctx.font = 'bold 12px Arial';
+  const tw = ctx.measureText(txt).width, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(mx - tw / 2 - 5, my - 20, tw + 10, 18);
+  ctx.fillStyle = '#00d2ff'; ctx.fillText(txt, mx - tw / 2, my - 7);
+}
+function showMeasure(m) {
+  let h = 'Distance: <b>' + fmtFull(m.dist) + '</b><br>';
+  if (m.kind === 'obj') {
+    h += 'Horizontal gap: <b>' + fmtFull(m.dx) + '</b><br>Vertical gap: <b>' + fmtFull(m.dy) + '</b><br>' +
+         'Centre to centre: <b>' + fmtFull(m.centre) + '</b>';
+    if (m.dist === 0) h += '<br><span class="warn">Objects touch or overlap.</span>';
+  } else {
+    h += 'ΔX: <b>' + fmtFull(m.dx) + '</b><br>ΔY: <b>' + fmtFull(m.dy) + '</b>';
+  }
+  $('measureOut').innerHTML = h;
+}
+function startMeasure() {
+  step = 0; startPt = endPt = null; pasteMode = false; lastResult = null; $('btnPlace').disabled = true; updateTotal(null);
+  measure.on = true; measure.first = null; measure.kind = $('mkind').value;
+  $('btnMeasure').textContent = 'Stop Measure (Esc)';
+  $('status').textContent = measure.kind === 'obj' ? 'Measure: click the FIRST object (table).' : 'Measure: click the FIRST point.';
+  draw();
+}
+function stopMeasure() {
+  measure.on = false; measure.first = null;
+  $('btnMeasure').textContent = 'Start Measure';
+  $('status').textContent = 'Measure stopped.'; draw();
+}
+function measureClick(wRaw) {
+  if (measure.kind === 'obj') {
+    const o = hitTest(wRaw);
+    if (!o) { $('status').textContent = 'Click on a table (object).'; return; }
+    if (!measure.first) { measure.first = o; $('status').textContent = 'Now click the SECOND object.'; }
+    else if (o === measure.first) { $('status').textContent = 'Pick a different object as the second one.'; return; }
+    else { finishMeasure(measureObjects(measure.first, o)); }
+  } else {
+    const p = snap(wRaw);
+    if (!measure.first) { measure.first = p; $('status').textContent = 'Now click the SECOND point.'; }
+    else { finishMeasure(measurePoints(measure.first, p)); }
+  }
+  draw();
+}
+function finishMeasure(m) {
+  measurements.push(m); showMeasure(m); measure.first = null;
+  $('status').textContent = 'Measured. Click the next first ' + (measure.kind === 'obj' ? 'object' : 'point') + ', or press Esc to stop.';
+}
+
+/* ---------- mouse ---------- */
+let panning = false, panLast = null;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => {
+  if (e.button === 1 || e.button === 2) { panning = true; panLast = { x: e.clientX, y: e.clientY }; return; }
+  if (e.button !== 0) return;
+  const rect = cv.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const wRaw = toWorld(mx, my);
+  if (pasteMode) { doPaste(snap(wRaw)); return; }
+  if (measure.on) { measureClick(wRaw); return; }
+  if (step === 0) { selectionMouseDown(e, mx, my, wRaw); return; }
+  if (step === 3) return;
+  const w = snap(wRaw);
+  if (step === 1) { startPt = w; step = 2; $('status').textContent = 'Click the opposite corner (point B). Array grows from A toward B.'; }
+  else if (step === 2) { endPt = w; step = 3; $('status').textContent = 'Locked. You can still change size, gaps, numbers, modes. Then press "Place array".'; $('btnPlace').disabled = false; }
+  draw();
+});
+window.addEventListener('mouseup', () => {
+  panning = false;
+  if (boxState) { finishBox(); boxState = null; updatePlacedInfo(); }
+  dragState = null;
+  draw();
+});
+cv.addEventListener('mousemove', e => {
+  const rect = cv.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  if (panning) { view.ox += e.clientX - panLast.x; view.oy += e.clientY - panLast.y; panLast = { x: e.clientX, y: e.clientY }; draw(); return; }
+  if (boxState) { boxState.x1 = x; boxState.y1 = y; }
+  const wNow = toWorld(x, y);
+  hover = snap(wNow); hoverRaw = wNow;
+  if (dragState) {                                         // move all selected tables
+    const dx = hover.x - dragState.base.x, dy = hover.y - dragState.base.y;
+    dragState.orig.forEach((orig, o) => { o.c = orig.map(p => ({ x: p.x + dx, y: p.y + dy })); });
+  }
+  cv.style.cursor = pasteMode ? 'copy' : (step === 0 && hitTest(wNow) ? 'move' : 'crosshair');
+  $('coords').textContent = 'X: ' + hover.x.toFixed(0) + '  Y: ' + hover.y.toFixed(0);
+  draw();
+});
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = cv.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const w = toWorld(x, y), f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  view.s *= f; view.ox = x - w.x * view.s; view.oy = y + w.y * view.s;
+  draw();
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  const tag = document.activeElement && document.activeElement.tagName;
+  const typing = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';   // don't steal keys while typing numbers
+  if (e.key === 'Escape') {
+    if (pasteMode) { pasteMode = false; $('status').textContent = 'Paste cancelled.'; draw(); }
+    else if (measure.on) stopMeasure();
+    else if (step !== 0) cancelTool();
+    else { clearSel(); updatePlacedInfo(); draw(); }
+    return;
+  }
+  if (typing) return;
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (ctrl && k === 'c') { copySel(); e.preventDefault(); }
+  else if (ctrl && k === 'v') { startPaste(); e.preventDefault(); }
+  else if (ctrl && k === 'a') { selectAll(); e.preventDefault(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { deleteSel(); e.preventDefault(); }
+});
+
+/* ---------- buttons ---------- */
+function cancelTool() {
+  step = 0; startPt = endPt = null; lastResult = null;
+  $('btnPlace').disabled = true; $('status').textContent = 'Cancelled. Press "Start Array".';
+  $('result').textContent = 'No array yet.'; updateTotal(null); draw();
+}
+$('btnStart').onclick = () => {
+  if (measure.on) stopMeasure();
+  step = 1; startPt = endPt = null; $('btnPlace').disabled = true;
+  $('status').textContent = 'Click corner A (first table starts here).'; draw();
+};
+$('btnPlace').onclick = () => {
+  if (lastResult && lastResult.rects.length) {
+    const gid = nextGid++;                                   // all tables of this array share one group id
+    lastResult.rects.forEach(r => placed.push({ id: nextId++, gid, c: r, sel: false }));
+  }
+  step = 0; startPt = endPt = null; $('btnPlace').disabled = true;
+  $('status').textContent = 'Placed. Click a table to select, double-click to select the whole array, drag to move.'; updateTotal(null); draw();
+};
+$('btnClear').onclick = () => { placed.length = 0; updateTotal(null); draw(); };
+$('btnSelAll').onclick = selectAll;
+$('btnCopy').onclick = copySel;
+$('btnPaste').onclick = startPaste;
+$('btnDel').onclick = deleteSel;
+$('btnMeasure').onclick = () => measure.on ? stopMeasure() : startMeasure();
+$('btnMClear').onclick = () => { measurements.length = 0; $('measureOut').textContent = 'No measurement yet.'; draw(); };
+$('mkind').addEventListener('change', () => { if (measure.on) startMeasure(); });
+$('btnDxf').onclick = () => {
+  if (!placed.length) { alert('Nothing placed yet.'); return; }
+  const blob = new Blob([rectsToDxf(placed.map(o => o.c))], { type: 'application/dxf' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'array-tables.dxf'; a.click();
+};
+
+/* show/hide gap / number boxes per direction */
+function updateModeUI() {
+  ['h', 'v'].forEach(k => {
+    const m = $(k + 'mode').value;
+    $(k + 'gapBox').style.display = m === 'count_between' ? 'none' : '';
+    $(k + 'countBox').style.display = m === 'fit' ? 'none' : '';
+    $(k + 'evenBox').style.display = m === 'fit' ? '' : 'none';
+  });
+}
+['tw','th','rot','hmode','hgap','hcount','heven','vmode','vgap','vcount','veven','gridsnap']
+  .forEach(id => $(id).addEventListener('input', () => { updateModeUI(); draw(); }));
+updateModeUI();
+
+/* Room size changed -> rebuild walls, refit the view */
+['rl', 'rw'].forEach(id => $(id).addEventListener('input', () => { buildRoom(); fitView(); draw(); }));
+
+/* Fill whole room: corner A = (margin, margin), corner B = (L - margin, W - margin) */
+$('btnFill').onclick = () => {
+  const { L, W } = roomSize();
+  const m = Math.max(0, +$('margin').value || 0);
+  if (L - 2 * m <= 0 || W - 2 * m <= 0) { alert('Margin is too big for this room.'); return; }
+  startPt = { x: m, y: m }; endPt = { x: L - m, y: W - m };
+  step = 3; $('btnPlace').disabled = false;
+  $('status').textContent = 'Room filled from corner to corner (margin ' + m + ' mm). Adjust settings, then "Place array".';
+  draw();
+};
+
+window.addEventListener('resize', resize);
+setTimeout(() => { fitView(); resize(); }, 0);
+</script>
+</body>
+</html>
