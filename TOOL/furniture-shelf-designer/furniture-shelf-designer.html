@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furniture Shelf Designer</title>
+<style>
+:root{--bg:#f4f1ec;--panel:#fff;--ink:#262626;--muted:#6b6b6b;--line:#d9d4ca;--accent:#b45309;--sel:#2563eb}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:12px 18px;background:#3b2a1a;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+header h1{font-size:18px;margin:0}
+header small{opacity:.85}
+.app{display:grid;grid-template-columns:340px 1fr;gap:14px;padding:14px;align-items:start}
+@media(max-width:900px){.app{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.row label{flex:1}
+input[type=number],select{width:110px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+input[type=number]:focus,select:focus{outline:2px solid #93c5fd;border-color:var(--sel)}
+input:disabled{background:#eee;color:#555}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:6px 16px;cursor:pointer;font:inherit}
+.seg button.on{background:var(--accent);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btns button,.btn{border:1px solid var(--line);background:#faf8f4;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+.btns button:hover,.btn:hover{background:#f0ebe2}
+.muted{color:var(--muted);margin:0}
+.ptitle{font-weight:600;margin-bottom:8px;color:var(--sel)}
+.kv{display:flex;justify-content:space-between;margin-bottom:4px;color:var(--muted)}
+.kv b{color:var(--ink)}
+.hint{color:#b45309;font-size:12px;min-height:16px;margin-top:4px}
+#warn{margin-bottom:10px}
+#warn div{background:#fff4e5;border:1px solid #f5c27a;color:#8a4b00;border-radius:8px;padding:8px 12px;margin-bottom:6px}
+.stage{padding:6px;height:calc(100vh - 170px);min-height:440px}
+#cv{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.pair{display:flex;align-items:center;gap:4px}
+.pair input[type=number]{width:74px}
+.pair em{font-style:normal;color:var(--muted);font-size:12px;margin-right:6px}
+.chk{display:flex;gap:8px;align-items:center;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Furniture Shelf Designer</h1>
+  <small>All sizes in mm &middot; Ply thickness fixed at 18 mm</small>
+</header>
+
+<div class="app">
+<aside>
+  <div class="card">
+    <h2>Cabinet size</h2>
+    <div class="row"><label for="iW">Total width</label><span class="pair"><input type="number" id="iW" min="300" max="4000" step="1"><em>mm</em><input type="number" id="fW" min="0" step="0.01"><em>ft</em></span></div>
+    <div class="row"><label for="iH">Total height (incl. skirting)</label><span class="pair"><input type="number" id="iH" min="300" max="3000" step="1"><em>mm</em><input type="number" id="fH" min="0" step="0.01"><em>ft</em></span></div>
+    <div class="row"><label for="iD">Depth</label><span class="pair"><input type="number" id="iD" min="100" max="1000" step="1"><em>mm</em><input type="number" id="fD" min="0" step="0.01"><em>ft</em></span></div>
+    <div class="row"><label>Skirting height</label>
+      <div class="seg" id="skSeg"><button data-v="50">50 mm</button><button data-v="75">75 mm</button></div>
+    </div>
+    <div class="row"><label for="iT">Ply thickness (fixed)</label><input type="number" id="iT" value="18" disabled></div>
+  </div>
+
+  <div class="card">
+    <h2>Shelves</h2>
+    <div class="row"><label for="iV">Vertical sections</label><input type="number" id="iV" min="1" max="101" step="1"></div>
+    <div class="row"><label for="iS">Horizontal sections</label><input type="number" id="iS" min="1" max="101" step="1"></div>
+    <div class="row"><label for="iSnap">Drag / arrow-key step</label>
+      <select id="iSnap"><option value="1">1 mm</option><option value="5">5 mm</option><option value="10">10 mm</option></select></div>
+    <div id="totals" style="background:#fff4e5;border:1px solid #f5c27a;border-radius:8px;padding:8px 10px;margin:4px 0 8px"></div>
+    
+    <div class="btns"><button id="bEvenAll">Distribute everything evenly</button></div>
+    <div class="note">Changing a count re-distributes evenly.</div>
+  </div>
+
+  <div class="card">
+    <h2>Selected part</h2>
+    <div id="props"></div>
+  </div>
+</aside>
+
+<main>
+  <div id="warn"></div>
+  <div class="card stage"><svg id="cv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <div class="legend">
+    <span><b>Left:</b> clear height of every gap (bottom number = skirting)</span>
+    <span><b>Top:</b> clear width of every section</span>
+    <span><b>Outer:</b> total width and height (mm)</span>
+    <span>Click a shelf &middot; drag to move &middot; arrow keys to nudge (Shift = &times;10)</span>
+  </div>
+</main>
+</div>
+
+<script>
+(function(){
+'use strict';
+var T=18, MIN=30;
+var $=function(id){return document.getElementById(id);};
+var r1=function(v){return Math.round(v);};
+var fmt=function(v){return String(Math.round(v));};
+var clamp=function(v,a,b){return Math.min(Math.max(v,a),b);};
+
+var S={W:900,H:1800,D:400,skirt:75,nV:1,nH:4,snap:1,together:true,divs:[],shelves:[],sel:null,msg:''};
+var view={ml:0,mt:0,vw:1,vh:1}, drag=null;
+
+var cl=function(c){return c===0?T:S.divs[c-1]+T;};
+var cr=function(c){return c===S.divs.length?S.W-T:S.divs[c];};
+
+/* ---------- layout helpers ---------- */
+function evenDivs(){
+  var n=S.nV, inner=S.W-2*T, cw=(inner-n*T)/(n+1);
+  S.divs=[];
+  for(var i=0;i<n;i++) S.divs.push(r1(T+(i+1)*cw+i*T));
+}
+function evenColumn(c){
+  var n=S.shelves[c].length, hi=S.H-S.skirt-2*T, gap=(hi-n*T)/(n+1);
+  for(var i=0;i<n;i++) S.shelves[c][i]=r1(S.skirt+T+(i+1)*gap+i*T);
+}
+function evenShelves(){
+  S.shelves=[];
+  for(var c=0;c<=S.nV;c++){ S.shelves.push(new Array(S.nH).fill(0)); evenColumn(c); }
+}
+function enforceCounts(){
+  var msg='';
+  var maxV=Math.max(0,Math.floor((S.W-2*T-MIN)/(T+MIN)));
+  if(S.nV>maxV){S.nV=maxV;msg+='Too many sections for this width - reduced to '+(maxV+1)+'. ';}
+  var maxH=Math.max(0,Math.floor((S.H-S.skirt-2*T-MIN)/(T+MIN)));
+  if(S.nH>maxH){S.nH=maxH;msg+='Too many sections for this height - reduced to '+(maxH+1)+'. ';}
+  return msg;
+}
+function limDiv(i){
+  var lo=(i===0?T:S.divs[i-1]+T)+MIN;
+  var hi=(i===S.divs.length-1?S.W-T:S.divs[i+1])-T-MIN;
+  return [lo,Math.max(lo,hi)];
+}
+function limShelf(c,i){
+  var a=S.shelves[c];
+  var lo=(i===0?S.skirt+T:a[i-1]+T)+MIN;
+  var hi=(i===a.length-1?S.H-T:a[i+1])-T-MIN;
+  return [lo,Math.max(lo,hi)];
+}
+function setDiv(i,v){
+  var l=limDiv(i); var a=r1(clamp(v,l[0],l[1])); S.divs[i]=a; return a;
+}
+function setShelf(c,i,v){
+  var cols=S.together?S.shelves.map(function(_,k){return k;}):[c];
+  var lo=-Infinity, hi=Infinity;
+  cols.forEach(function(k){var l=limShelf(k,i);lo=Math.max(lo,l[0]);hi=Math.min(hi,l[1]);});
+  if(hi<lo) hi=lo;
+  var a=r1(clamp(v,lo,hi));
+  cols.forEach(function(k){S.shelves[k][i]=a;});
+  return a;
+}
+function clampAll(){
+  var n=S.divs.length,i;
+  for(i=0;i<n;i++) S.divs[i]=r1(Math.max(S.divs[i],limDiv(i)[0]));
+  for(i=n-1;i>=0;i--) S.divs[i]=r1(Math.min(S.divs[i],limDiv(i)[1]));
+  S.shelves.forEach(function(a,c){
+    for(var j=0;j<a.length;j++) a[j]=r1(Math.max(a[j],limShelf(c,j)[0]));
+    for(j=a.length-1;j>=0;j--) a[j]=r1(Math.min(a[j],limShelf(c,j)[1]));
+  });
+}
+function applyDims(W,H,D,sk){
+  var oW=S.W,oH=S.H,oS=S.skirt;
+  var oIn=oW-3*T, nIn=W-3*T, oHi=oH-oS-3*T, nHi=H-sk-3*T;
+  var fx=oIn>0?nIn/oIn:1, fy=oHi>0?nHi/oHi:1;
+  S.divs=S.divs.map(function(x){return r1(T+(x-T)*fx);});
+  S.shelves=S.shelves.map(function(a){return a.map(function(y){return r1(sk+T+(y-(oS+T))*fy);});});
+  S.W=W;S.H=H;S.D=D;S.skirt=sk;
+  clampAll();
+}
+function gaps(c){
+  var a=S.shelves[c],out=[],prev=S.skirt+T;
+  a.forEach(function(b){out.push([prev,b]);prev=b+T;});
+  out.push([prev,S.H-T]);
+  return out;
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  var W=S.W,H=S.H,Sk=S.skirt,D=S.D;
+  var fs=Math.max(W,H)/50;
+  var ml=fs*10,mt=fs*8.5,mr=fs*3,mb=fs*3.5;
+  var vw=ml+W+mr, vh=mt+H+mb;
+  view={ml:ml,mt:mt,vw:vw,vh:vh};
+  var X=function(x){return ml+x;}, Y=function(y){return mt+(H-y);};
+  var ST='stroke="#6b4e22" stroke-width="1.2" vector-effect="non-scaling-stroke"';
+  var o='';
+  o+='<rect x="0" y="0" width="'+vw+'" height="'+vh+'" fill="#ffffff"/>';
+  var as=fs*0.45;
+  function marker(id,col){return '<marker id="'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="'+as+'" markerHeight="'+as+'" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="'+col+'"/></marker>';}
+  var hp=fs*0.5;
+  o+='<defs>'+marker('ak','#333')+marker('ab','#1d4ed8')+marker('at','#0f766e')+
+     '<pattern id="hatch" width="'+hp+'" height="'+hp+'" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="'+hp+'" height="'+hp+'" fill="#dcbb86"/><line x1="0" y1="0" x2="0" y2="'+hp+'" stroke="#8b6a35" stroke-width="'+(fs*0.12)+'"/></pattern></defs>';
+
+  function tx(x,y,s,size,col,opt){
+    opt=opt||{};
+    return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+col+'" text-anchor="'+(opt.a||'middle')+'" dominant-baseline="central" font-weight="'+(opt.w||500)+'" font-family="system-ui,Segoe UI,Arial,sans-serif"'+
+      (opt.rot?' transform="rotate(-90 '+x+' '+y+')"':'')+
+      ' style="paint-order:stroke;stroke:#fff;stroke-width:'+(size*0.3)+'px;stroke-linejoin:round">'+s+'</text>';
+  }
+  function ln(x1,y1,x2,y2,col,mk,dash){
+    return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="1" vector-effect="non-scaling-stroke"'+
+      (mk?' marker-start="url(#'+mk+')" marker-end="url(#'+mk+')"':'')+(dash?' stroke-dasharray="3 3"':'')+'/>';
+  }
+  function ext(x1,y1,x2,y2){return ln(x1,y1,x2,y2,'#9a9a9a',null,true);}
+  function rectM(x,y,w,h,fill,stroke,sw){ /* model coords: x,y = bottom-left */
+    return '<rect x="'+X(x)+'" y="'+Y(y+h)+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="'+(stroke||'#6b4e22')+'" stroke-width="'+(sw||1.2)+'" vector-effect="non-scaling-stroke"/>';
+  }
+
+  /* interior background */
+  o+='<rect x="'+X(T)+'" y="'+Y(H-T)+'" width="'+(W-2*T)+'" height="'+(H-Sk-2*T)+'" fill="#fbf8f2"/>';
+  /* skirting */
+  o+='<rect x="'+X(0)+'" y="'+Y(Sk)+'" width="'+W+'" height="'+Sk+'" fill="url(#hatch)" '+ST+'/>';
+  /* carcass panels */
+  var PF='#e8c78d';
+  o+=rectM(0,Sk,T,H-Sk,PF)+rectM(W-T,Sk,T,H-Sk,PF)+rectM(T,Sk,W-2*T,T,PF)+rectM(T,H-T,W-2*T,T,PF);
+
+  var sel=S.sel;
+  /* dividers */
+  S.divs.forEach(function(x,i){
+    var isSel=sel&&sel.type==='div'&&sel.i===i;
+    o+=rectM(x,Sk+T,T,H-Sk-2*T,isSel?'#fcd34d':PF,isSel?'#2563eb':null,isSel?2.4:1.2);
+  });
+  /* shelves */
+  S.shelves.forEach(function(a,c){
+    a.forEach(function(b,i){
+      var strong=sel&&sel.type==='shelf'&&sel.c===c&&sel.i===i;
+      var light=!strong&&S.together&&sel&&sel.type==='shelf'&&sel.i===i;
+      o+=rectM(cl(c),b,cr(c)-cl(c),T,strong?'#fcd34d':(light?'#fde9a8':PF),strong?'#2563eb':null,strong?2.4:1.2);
+    });
+  });
+  /* floor */
+  o+=ln(X(-fs*1.5),Y(0),X(W+fs*1.5),Y(0),'#222');
+
+  /* hit areas (transparent, drawn last so they catch the pointer) */
+  var pad=fs*0.35;
+  S.divs.forEach(function(x,i){
+    o+='<rect data-t="div" data-c="0" data-i="'+i+'" x="'+(X(x)-pad)+'" y="'+Y(H-T)+'" width="'+(T+2*pad)+'" height="'+(H-Sk-2*T)+'" fill="transparent" style="cursor:ew-resize"/>';
+  });
+  S.shelves.forEach(function(a,c){
+    a.forEach(function(b,i){
+      o+='<rect data-t="shelf" data-c="'+c+'" data-i="'+i+'" x="'+X(cl(c))+'" y="'+(Y(b+T)-pad)+'" width="'+(cr(c)-cl(c))+'" height="'+(T+2*pad)+'" fill="transparent" style="cursor:ns-resize"/>';
+    });
+  });
+
+  var crowded=false;
+  var LC='#9aa0a6', TC='#2b2b2b';
+  function tick(x,y){var d=fs*0.28;return '<line x1="'+(x-d)+'" y1="'+(y+d)+'" x2="'+(x+d)+'" y2="'+(y-d)+'" stroke="'+LC+'" stroke-width="1.2" vector-effect="non-scaling-stroke"/>';}
+  function dimH(x1,x2,y){return ln(x1,y,x2,y,LC)+tick(x1,y)+tick(x2,y);}
+  function dimV(x,y1,y2){return ln(x,y1,x,y2,LC)+tick(x,y1)+tick(x,y2);}
+
+  /* LEFT chain: clear gaps (same in every section because horizontal shelves are linked) */
+  var xG=X(0)-fs*3.2, xTot=X(0)-fs*7.6;
+  var g0=gaps(0), cuts=[0,Sk];
+  g0.forEach(function(g){ if(g[1]-g[0]<MIN-0.01) crowded=true; cuts.push(g[0],g[1]); });
+  cuts.push(H);
+  o+=ln(xG,Y(0),xG,Y(H),LC);
+  cuts.forEach(function(v,i){
+    o+=tick(xG,Y(v));
+    if(v>0&&v<H) o+=ln(X(0)-fs*0.3,Y(v),xG-fs*0.4,Y(v),'#d0d3d6',null,true);
+  });
+  o+=tx(xG,Y(H)-fs*1.0,'Gaps',fs*0.75,'#777',{w:600});
+  var segs=[[0,Sk]].concat(g0);
+  segs.forEach(function(g,i){
+    var len=g[1]-g[0], size=Math.min(fs*0.95,Math.max(len*0.9,fs*0.45));
+    o+=tx(xG-fs*0.6,Y((g[0]+g[1])/2),fmt(len),size,TC,{a:'end',w:600});
+  });
+
+  /* LEFT outer: total height */
+  o+=ln(X(0)-fs*0.3,Y(H),xTot-fs*0.5,Y(H),'#d0d3d6',null,true)+ln(X(0)-fs*0.3,Y(0),xTot-fs*0.5,Y(0),'#d0d3d6',null,true);
+  o+=dimV(xTot,Y(0),Y(H));
+  o+=tx(xTot-fs*0.9,Y(H/2),'Total height '+fmt(H),fs*1.05,'#111',{rot:true,w:700});
+
+  /* TOP chain: clear widths of each section */
+  var yCol=Y(H)-fs*2.3, yTot=Y(H)-fs*5.2;
+  o+=tx(X(0)-fs*0.8,yCol,'Widths',fs*0.75,'#777',{a:'end',w:600});
+  for(var k=0;k<=S.divs.length;k++){
+    var xa=X(cl(k)),xb=X(cr(k)),span=xb-xa,lab2=fmt(cr(k)-cl(k));
+    o+=ln(xa,Y(H),xa,yCol-fs*0.4,'#d0d3d6',null,true)+ln(xb,Y(H),xb,yCol-fs*0.4,'#d0d3d6',null,true);
+    o+=dimH(xa,xb,yCol);
+    var s2=fs*0.95; if(lab2.length*0.6*s2>span-2) s2=(span-2)/(lab2.length*0.6);
+    if(s2>=fs*0.35) o+=tx((xa+xb)/2,yCol-fs*0.85,lab2,s2,TC,{w:600});
+  }
+  /* TOP outer: total width */
+  o+=ln(X(0),Y(H),X(0),yTot-fs*0.4,'#d0d3d6',null,true)+ln(X(W),Y(H),X(W),yTot-fs*0.4,'#d0d3d6',null,true);
+  o+=dimH(X(0),X(W),yTot);
+  o+=tx(X(W/2),yTot-fs*0.9,'Total width '+fmt(W),fs*1.05,'#111',{w:700});
+  /* footer note */
+  o+=tx(X(0),Y(0)+fs*2.1,'Depth '+fmt(D)+' mm   |   Ply '+T+' mm   |   Skirting '+fmt(Sk)+' mm   |   Inner clear height '+fmt(H-Sk-2*T)+' mm   |   Inner clear width '+fmt(W-2*T)+' mm',fs*0.8,'#555',{a:'start'});
+
+  var svg=$('cv');
+  svg.setAttribute('viewBox','0 0 '+vw+' '+vh);
+  svg.innerHTML=o;
+
+  /* warnings */
+  var w='';
+  if(S.msg) w+='<div>'+S.msg+'</div>';
+  if(crowded) w+='<div>Some gaps are smaller than '+MIN+' mm. Reduce the number of shelves or increase the size.</div>';
+  $('warn').innerHTML=w;
+}
+
+/* ---------- selected-part panel ---------- */
+function buildProps(){
+  var el=$('props'), s=S.sel;
+  if(!s){
+    el.innerHTML='<p class="muted">Click a shelf on the canvas to select it. Drag it, use the arrow keys, or type exact values here.</p>';
+    return;
+  }
+  if(s.type==='shelf'){
+    el.innerHTML=
+      '<div class="ptitle" id="ptitle"></div>'+
+      '<div class="row"><label for="p1">Height from floor (bottom face)</label><input type="number" id="p1" step="1"></div>'+
+      '<div class="row"><label for="p2">Gap below (clear)</label><input type="number" id="p2" step="1"></div>'+
+      '<div class="kv"><span>Gap above (clear)</span><b id="k1"></b></div>'+
+      '<div class="kv"><span>Top face height from floor</span><b id="k2"></b></div>'+
+      '<div class="kv"><span>Shelf width (column clear)</span><b id="k3"></b></div>'+
+      '<div class="hint" id="phint"></div>'+
+      '<div class="btns"><button id="bEven">Distribute horizontal shelves evenly</button></div>';
+    $('p1').onchange=function(e){
+      var v=parseFloat(e.target.value); if(isNaN(v)){refreshProps();return;}
+      var a=setShelf(S.sel.c,S.sel.i,v); hint(a,v); render(); refreshProps(); renderCut();
+    };
+    $('p2').onchange=function(e){
+      var g=parseFloat(e.target.value); if(isNaN(g)){refreshProps();return;}
+      var c=S.sel.c,i=S.sel.i,prev=i===0?S.skirt+T:S.shelves[c][i-1]+T,v=prev+g;
+      var a=setShelf(c,i,v); hint(a,v); render(); refreshProps(); renderCut();
+    };
+        $('bEven').onclick=function(){evenShelves();render();refreshProps();renderCut();};
+  } else {
+    el.innerHTML=
+      '<div class="ptitle" id="ptitle"></div>'+
+      '<div class="row"><label for="p1">Position from left (left face)</label><input type="number" id="p1" step="1"></div>'+
+      '<div class="row"><label for="p2">Gap to left (clear)</label><input type="number" id="p2" step="1"></div>'+
+      '<div class="kv"><span>Gap to right (clear)</span><b id="k1"></b></div>'+
+      '<div class="kv"><span>Right face position</span><b id="k2"></b></div>'+
+      '<div class="kv"><span>Vertical shelf height</span><b id="k3"></b></div>'+
+      '<div class="hint" id="phint"></div>'+
+      '<div class="btns"><button id="bEven">Distribute vertical shelves evenly</button></div>';
+    $('p1').onchange=function(e){
+      var v=parseFloat(e.target.value); if(isNaN(v)){refreshProps();return;}
+      var a=setDiv(S.sel.i,v); hint(a,v); render(); refreshProps(); renderCut();
+    };
+    $('p2').onchange=function(e){
+      var g=parseFloat(e.target.value); if(isNaN(g)){refreshProps();return;}
+      var i=S.sel.i,v=cl(i)+g; var a=setDiv(i,v); hint(a,v); render(); refreshProps(); renderCut();
+    };
+    $('bEven').onclick=function(){evenDivs();render();refreshProps();renderCut();};
+  }
+}
+function hint(actual,desired){
+  $('phint').textContent=Math.abs(actual-desired)>0.05?('Adjusted to '+fmt(actual)+' - limited by neighbouring boards (min gap '+MIN+' mm).'):'';
+}
+function setVal(id,v){var e=$(id);if(e&&document.activeElement!==e)e.value=fmt(v);}
+function setTxt(id,v){var e=$(id);if(e)e.textContent=v;}
+function refreshProps(){
+  var s=S.sel; if(!s) return;
+  if(s.type==='shelf'){
+    var b=S.shelves[s.c][s.i], g=gaps(s.c);
+    setTxt('ptitle','Horizontal shelf '+(s.i+1)+' (from bottom)');
+    setVal('p1',b); setVal('p2',g[s.i][1]-g[s.i][0]);
+    setTxt('k1',fmt(g[s.i+1][1]-g[s.i+1][0])+' mm');
+    setTxt('k2',fmt(b+T)+' mm');
+    setTxt('k3',fmt(cr(s.c)-cl(s.c))+' mm');
+  } else {
+    var x=S.divs[s.i];
+    setTxt('ptitle','Vertical shelf '+(s.i+1)+' (from left)');
+    setVal('p1',x); setVal('p2',x-cl(s.i));
+    setTxt('k1',fmt(cr(s.i+1)-cl(s.i+1))+' mm');
+    setTxt('k2',fmt(x+T)+' mm');
+    setTxt('k3',fmt(S.H-S.skirt-2*T)+' mm');
+  }
+}
+
+/* ---------- cut list ---------- */
+function cutRows(){
+  var h=S.H-S.skirt, rows=[];
+  rows.push(['Side panel',2,h,S.D]);
+  rows.push(['Top / Bottom',2,S.W-2*T,S.D]);
+  if(S.divs.length) rows.push(['Vertical shelf',S.divs.length,h-2*T,S.D]);
+  var map={};
+  S.shelves.forEach(function(a,c){var w=r1(cr(c)-cl(c));map[w]=(map[w]||0)+a.length;});
+  Object.keys(map).sort(function(a,b){return b-a;}).forEach(function(w){if(map[w]>0)rows.push(['Shelf',map[w],+w,S.D]);});
+  rows.push(['Skirting',1,S.W,S.skirt]);
+  return rows;
+}
+function plyBox(){
+  var mm2=0; cutRows().forEach(function(r){mm2+=r[1]*r[2]*r[3];});
+  var m2=mm2/1e6, ft2=m2*10.7639, sheets=m2/(2.44*1.22);
+  var f=function(v,d){return v.toFixed(d);};
+  return '<div style="margin-top:8px;border-top:1px dashed #e0b676;padding-top:8px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">Total ply area</span>'+
+    '<span><b style="font-size:20px">'+f(ft2,1)+'</b> sq ft</span></div>'+
+    '<div class="kv" style="margin:2px 0 0"><span>In square metres</span><b>'+f(m2,2)+' m&sup2;</b></div>'+
+    '<div class="kv" style="margin:2px 0 0"><span>8&times;4 ft sheets (no wastage)</span><b>'+f(sheets,1)+'</b></div>'+
+    '<div class="note" style="margin-top:4px">One face of every 18 mm board: sides, top, bottom, shelves, vertical boards and skirting. Back panel not included.</div></div>';
+}
+function renderCut(){
+  var cols=S.divs.length+1, sh=S.nH*cols;
+  $('totals').innerHTML=
+    '<div style="display:flex;justify-content:space-between;align-items:center;background:#b45309;color:#fff;border-radius:8px;padding:10px 12px;margin-bottom:8px">'+
+      '<span style="font-weight:600;font-size:15px">Total shelves (sections)</span><span style="font-size:32px;font-weight:800;line-height:1">'+(cols*(S.nH+1))+'</span></div>'+
+    '<div style="text-align:right;font-size:12px;color:#8a4b00;margin:-4px 2px 8px">'+cols+' vertical &times; '+(S.nH+1)+' horizontal = '+(cols*(S.nH+1))+'</div>'+
+    '<div class="kv"><span>Vertical sections</span><b>'+cols+'</b></div>'+
+    '<div class="kv"><span>Horizontal sections</span><b>'+(S.nH+1)+'</b></div>'+
+    '<div class="kv"><span>Vertical boards</span><b>'+S.divs.length+'</b></div>'+
+    '<div class="kv"><span>Horizontal board pieces</span><b>'+sh+'</b></div>'+
+    '<div class="kv"><span>Total boards (incl. 2 sides, top, bottom)</span><b>'+(sh+S.divs.length+4)+'</b></div>'+
+    plyBox();
+  if(!$('cut')) return;
+  var rows=cutRows();
+  var h='<table><tr><th>Part</th><th>Qty</th><th>Length</th><th>Width</th></tr>';
+  rows.forEach(function(r){h+='<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+fmt(r[2])+'</td><td>'+fmt(r[3])+'</td></tr>';});
+  $('cut').innerHTML=h+'</table>';
+}
+
+/* ---------- state sync ---------- */
+var FT=304.8;
+function syncFt(){
+  [['iW','fW'],['iH','fH'],['iD','fD']].forEach(function(p){
+    var e=$(p[1]); if(document.activeElement!==e) e.value=(+$(p[0]).value/FT).toFixed(2);
+  });
+}
+function syncInputs(){
+  $('iW').value=S.W;$('iH').value=S.H;$('iD').value=S.D;
+  syncFt();
+  $('iV').value=S.nV+1;$('iS').value=S.nH+1;$('iSnap').value=S.snap;
+  Array.prototype.forEach.call($('skSeg').children,function(b){b.classList.toggle('on',+b.dataset.v===S.skirt);});
+}
+function validSel(){
+  var s=S.sel; if(!s) return;
+  if(s.type==='div'&&s.i>=S.divs.length) S.sel=null;
+  if(s.type==='shelf'&&(s.c>=S.shelves.length||s.i>=S.nH)) S.sel=null;
+}
+function renderAll(rebuild){
+  validSel();
+  render();
+  if(rebuild) buildProps();
+  refreshProps();
+  renderCut();
+}
+
+/* ---------- input handlers ---------- */
+function onDims(newSkirt){
+  var W=clamp(Math.round(+$('iW').value||S.W),300,4000);
+  var H=clamp(Math.round(+$('iH').value||S.H),300,3000);
+  var D=clamp(Math.round(+$('iD').value||S.D),100,1000);
+  var sk=newSkirt||S.skirt;
+  var ov=S.nV,oh=S.nH;
+  applyDims(W,H,D,sk);
+  S.msg=enforceCounts();
+  if(S.nV!==ov||S.nH!==oh){evenDivs();evenShelves();S.sel=null;}
+  syncInputs(); renderAll(true);
+}
+['iW','iH','iD'].forEach(function(id){$(id).addEventListener('change',function(){onDims();});});
+['iW','iH','iD'].forEach(function(id){$(id).addEventListener('input',syncFt);});
+[['iW','fW'],['iH','fH'],['iD','fD']].forEach(function(p){
+  $(p[1]).addEventListener('input',function(){
+    var v=parseFloat($(p[1]).value); if(isNaN(v)) return;
+    $(p[0]).value=Math.round(v*FT);
+  });
+  $(p[1]).addEventListener('change',function(){
+    var v=parseFloat($(p[1]).value); if(!isNaN(v)) $(p[0]).value=Math.round(v*FT);
+    onDims();
+  });
+});
+Array.prototype.forEach.call($('skSeg').children,function(b){
+  b.addEventListener('click',function(){onDims(+b.dataset.v);});
+});
+function onCounts(){
+  S.nV=clamp(Math.round(+$('iV').value||1),1,101)-1;
+  S.nH=clamp(Math.round(+$('iS').value||1),1,101)-1;
+  S.msg=enforceCounts();
+  evenDivs();evenShelves();S.sel=null;
+  syncInputs(); renderAll(true);
+}
+$('iV').addEventListener('change',onCounts);
+$('iS').addEventListener('change',onCounts);
+$('iSnap').addEventListener('change',function(){S.snap=+$('iSnap').value;});
+
+$('bEvenAll').addEventListener('click',function(){S.msg='';evenDivs();evenShelves();renderAll(true);});
+
+/* ---------- canvas interaction ---------- */
+var svg=$('cv');
+function toMM(e){
+  var pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  var p=pt.matrixTransform(svg.getScreenCTM().inverse());
+  return {x:p.x-view.ml,y:S.H-(p.y-view.mt)};
+}
+svg.addEventListener('pointerdown',function(e){
+  var t=e.target.closest?e.target.closest('[data-t]'):null;
+  if(!t){S.sel=null;renderAll(true);return;}
+  e.preventDefault();
+  var type=t.dataset.t,c=+t.dataset.c,i=+t.dataset.i,p=toMM(e);
+  S.sel={type:type,c:c,i:i};
+  drag={type:type,c:c,i:i,off:type==='div'?p.x-S.divs[i]:p.y-S.shelves[c][i]};
+  renderAll(true);
+});
+window.addEventListener('pointermove',function(e){
+  if(!drag) return;
+  var p=toMM(e),st=S.snap;
+  var v=(drag.type==='div'?p.x:p.y)-drag.off;
+  v=Math.round(v/st)*st;
+  if(drag.type==='div') setDiv(drag.i,v); else setShelf(drag.c,drag.i,v);
+  render(); refreshProps();
+});
+window.addEventListener('pointerup',function(){ if(drag){drag=null;renderCut();} });
+window.addEventListener('keydown',function(e){
+  var tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA') return;
+  var s=S.sel; if(!s) return;
+  if(e.key==='Escape'){S.sel=null;renderAll(true);return;}
+  var d=(e.shiftKey?10:1)*S.snap;
+  if(s.type==='div'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    e.preventDefault(); setDiv(s.i,S.divs[s.i]+(e.key==='ArrowRight'?d:-d)); render();refreshProps();renderCut();
+  } else if(s.type==='shelf'&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+    e.preventDefault(); setShelf(s.c,s.i,S.shelves[s.c][s.i]+(e.key==='ArrowUp'?d:-d)); render();refreshProps();renderCut();
+  }
+});
+
+/* ---------- export ---------- */
+/* ---------- start ---------- */
+evenDivs();evenShelves();syncInputs();renderAll(true);
+})();
+</script>
+</body>
+</html>
