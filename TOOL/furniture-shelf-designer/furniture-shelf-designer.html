@@ -58,7 +58,7 @@ th{color:var(--muted);font-weight:600;font-size:12px}
 <aside>
   <div class="card">
     <h2>Cabinet size</h2>
-    <div class="row"><label for="iW">Total width</label><span class="pair"><input type="number" id="iW" min="300" max="4000" step="1"><em>mm</em><input type="number" id="fW" min="0" step="0.01"><em>ft</em></span></div>
+    <div class="row"><label for="iW">Total width</label><span class="pair"><input type="number" id="iW" min="300" step="1"><em>mm</em><input type="number" id="fW" min="0" step="0.01"><em>ft</em></span></div>
     <div class="row"><label for="iH">Total height (incl. skirting)</label><span class="pair"><input type="number" id="iH" min="300" max="3000" step="1"><em>mm</em><input type="number" id="fH" min="0" step="0.01"><em>ft</em></span></div>
     <div class="row"><label for="iD">Depth</label><span class="pair"><input type="number" id="iD" min="100" max="1000" step="1"><em>mm</em><input type="number" id="fD" min="0" step="0.01"><em>ft</em></span></div>
     <div class="row"><label>Skirting height</label>
@@ -448,7 +448,7 @@ function renderAll(rebuild){
 
 /* ---------- input handlers ---------- */
 function onDims(newSkirt){
-  var W=clamp(Math.round(+$('iW').value||S.W),300,4000);
+  var W=Math.max(300,Math.round(+$('iW').value||S.W));
   var H=clamp(Math.round(+$('iH').value||S.H),300,3000);
   var D=clamp(Math.round(+$('iD').value||S.D),100,1000);
   var sk=newSkirt||S.skirt;
